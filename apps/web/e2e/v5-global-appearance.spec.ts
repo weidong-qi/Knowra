@@ -779,3 +779,75 @@ test('短视口内可透过提醒间隙点击、滚动提醒并使用限时撤�
   await undo.click();
   await expect(page.getByRole('checkbox', { name: '完成「测试撤销」', exact: true })).toBeVisible();
 });
+
+test('工作台全高三岛与贴边分栏在笔记预览、编辑检查器与知识库检查器间保持一致', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockEditorWorkspace(page, [
+    createNote('note-1', { title: '三岛验收笔记', rawMarkdown: '# 标题\n\n正文内容', summary: '三岛摘要' })
+  ]);
+  await page.route('**/api/knowledge/items*', route =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: 'item-1',
+            spaceId: 'space-1',
+            title: '三岛知识点',
+            statement: '用于验证知识库全高三岛',
+            knowledgeType: 'concept',
+            reviewStatus: 'confirmed',
+            updatedAt: '2026-10-11T08:00:00.000Z'
+          }
+        ]
+      }
+    })
+  );
+  await page.route('**/api/knowledge/concepts*', route => route.fulfill({ json: { data: [] } }));
+
+  await page.goto('/#/settings');
+  await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
+  await page.getByRole('button', { name: '全高三岛', exact: true }).click();
+  await expect(page.getByRole('button', { name: '全高三岛', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  // 笔记索引：左侧目录岛、中间索引岛与右侧全高预览岛之间均有外栏间隙，舞台外壳透明。
+  await page.goto('/#/materials');
+  const stage = page.locator('#feature-stage');
+  await page.getByRole('button', { name: '预览', exact: true }).click();
+  const preview = page.getByRole('complementary', { name: '笔记预览' });
+  await expect(preview).toBeVisible();
+  await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(preview).toHaveCSS('border-top-left-radius', '12px');
+  const indexRects = await preview.evaluate(aside => {
+    const main = aside.previousElementSibling!;
+    return {
+      mainHeight: main.getBoundingClientRect().height,
+      asideHeight: aside.getBoundingClientRect().height,
+      gap: aside.getBoundingClientRect().left - main.getBoundingClientRect().right
+    };
+  });
+  expect(Math.abs(indexRects.mainHeight - indexRects.asideHeight)).toBeLessThanOrEqual(2);
+  expect(indexRects.gap).toBeGreaterThanOrEqual(4);
+  expect(indexRects.gap).toBeLessThanOrEqual(6);
+
+  // 笔记编辑：打开检查器后同样形成全高三岛。
+  await page.goto('/#/materials/notes/note-1');
+  await page.getByRole('button', { name: '检查器', exact: true }).click();
+  const editorInspector = page.getByRole('complementary', { name: '文档检查器' });
+  await expect(editorInspector).toBeVisible();
+  await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(editorInspector).toHaveCSS('border-top-left-radius', '12px');
+
+  // 知识库：检查器随「贴边分栏」切换为 0px 圆角贴边分隔。
+  await page.goto('/#/knowledge');
+  const knowledgeInspector = page.getByRole('complementary', { name: '知识检查器' });
+  await expect(knowledgeInspector).toBeVisible();
+  await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(knowledgeInspector).toHaveCSS('border-top-left-radius', '12px');
+
+  await page.goto('/#/settings');
+  await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
+  await page.getByRole('button', { name: '连体贴边', exact: true }).click();
+  await page.goto('/#/knowledge');
+  await expect(knowledgeInspector).toHaveCSS('border-top-left-radius', '0px');
+  await expect(stage).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});

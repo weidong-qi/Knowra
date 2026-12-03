@@ -83,6 +83,8 @@
   --ni-sh-page:
     0 0 0 1px rgba(24, 30, 48, 0.07), 0 1px 2px rgba(24, 30, 48, 0.05), 0 6px 18px -6px rgba(24, 30, 48, 0.1),
     0 22px 48px -18px rgba(24, 30, 48, 0.14);
+  --ni-inspector-bg: linear-gradient(180deg, #fcfdfe, #f6f8fb);
+  --ni-sh-inspector: inset 0 1px 0 #ffffff, var(--ni-sh-page);
   --ni-sh-ctx: 0 0 0 1px rgba(24, 30, 48, 0.07), 0 1px 2px rgba(24, 30, 48, 0.06);
   --ni-sh-pop:
     inset 0 1px 0 var(--ni-ctx-hl), 0 0 0 1px var(--ni-ring), 0 2px 4px rgba(24, 30, 48, 0.05),
@@ -241,6 +243,8 @@
   --ni-sh-page:
     0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.55),
     0 22px 48px -18px rgba(0, 0, 0, 0.6);
+  --ni-inspector-bg: linear-gradient(180deg, #292d37, #21242c);
+  --ni-sh-inspector: inset 0 1px 0 rgb(255 255 255 / 12%), var(--ni-sh-page);
   --ni-sh-pop:
     inset 0 1px 0 var(--ni-ctx-hl), 0 0 0 1px rgba(255, 255, 255, 0.11), 0 2px 4px rgba(0, 0, 0, 0.35),
     0 10px 24px -8px rgba(0, 0, 0, 0.5), 0 28px 64px -14px rgba(0, 0, 0, 0.75);
@@ -290,9 +294,13 @@
 .theme {
   --surface-chrome: var(--ni-chrome);
   --glow-divider: var(--ni-glow-divider);
-  /* 侧栏与文档检查器共用的卡片底色：比正文纸面深一档。 */
+  /* 侧栏与文档检查器共用的卡片底色：比正文纸面深一档；浮岛右栏独立使用微立体纸面与同源柔影。 */
   --surface-card-tint: color-mix(in srgb, var(--text-primary) 4.5%, var(--surface-page));
+  --surface-inspector-float: var(--ni-inspector-bg);
+  --surface-inspector-docked: var(--surface-card-tint);
+  --shadow-inspector-float: var(--ni-sh-inspector);
   --glow-panel: var(--ni-panel-glow, none);
+  --ni-index-light: var(--glow-panel);
   --edge-panel: var(--ni-panel-edge, none);
   --surface-chrome-glow:
     radial-gradient(460px 320px at 6% 4%, var(--ni-sheen), transparent 70%),
@@ -444,6 +452,7 @@
 .theme[data-accent-color='orange'] {
   --brand-base: #e56b25;
   --brand-base-dark: #f08346;
+  --ni-folder-tone: #ff8c3a;
 }
 
 .theme[data-ni-mode='dark'][data-accent-color='orange'] {
@@ -451,15 +460,110 @@
   --ni-btn-on-accent: #fff;
 }
 
+.theme[data-accent-color='cobalt'] {
+  --brand-base: #2563eb;
+  --brand-base-dark: #60a5fa;
+}
+
+.theme[data-accent-color='tangerine'] {
+  --brand-base: #f04e23;
+  --brand-base-dark: #fb923c;
+}
+
+.theme[data-accent-color='violet'] {
+  --brand-base: #7c3aed;
+  --brand-base-dark: #a78bfa;
+}
+
+.theme[data-accent-color='emerald'] {
+  --brand-base: #059669;
+  --brand-base-dark: #34d399;
+}
+
+.theme[data-accent-color='raspberry'] {
+  --brand-base: #e11d48;
+  --brand-base-dark: #fb7185;
+}
+
+.theme[data-accent-color='azure'] {
+  --brand-base: #0ea5e9;
+  --brand-base-dark: #38bdf8;
+  --ni-folder-tone: #38bdf8;
+}
+
+.theme[data-accent-color='aura'] {
+  --brand-base: #0088ff;
+  --brand-base-dark: #5ab9ff;
+  --ni-folder-tone: #0088ff;
+  --ni-folder-back-start: #0088ff;
+  --ni-folder-back-end: #ff6b52;
+  --ni-folder-front-start: #82c8ff;
+  --ni-folder-front-end: #2b98ff;
+}
+
+.theme[data-accent-color='nebula'] {
+  --brand-base: #0057ff;
+  --brand-base-dark: #7aa7ff;
+  --ni-folder-tone: #2678ff;
+  --ni-folder-back-start: #0057ff;
+  --ni-folder-back-end: #9d6bff;
+  --ni-folder-front-start: #c49bff;
+  --ni-folder-front-end: #2678ff;
+}
+
+.theme[data-accent-color='sunlit'] {
+  --brand-base: #ff7a18;
+  --brand-base-dark: #ffa24d;
+  --ni-folder-tone: #ff8f2b;
+}
+
+.theme[data-accent-color='apricot'] {
+  --brand-base: #ff6b2c;
+  --brand-base-dark: #ff9a62;
+  --ni-folder-tone: #ff7a3d;
+  --ni-folder-back-start: #ff5e3a;
+  --ni-folder-back-end: #ffaa4c;
+  --ni-folder-front-start: #ffc685;
+  --ni-folder-front-end: #ff7b3d;
+}
+
+.theme[data-accent-color='amber'] {
+  --brand-base: #f59e0b;
+  --brand-base-dark: #fbbf24;
+  --ni-folder-tone: #fb9e14;
+}
+
+.theme[data-ni-mode='dark']:is(
+    [data-accent-color='cobalt'],
+    [data-accent-color='tangerine'],
+    [data-accent-color='violet'],
+    [data-accent-color='emerald'],
+    [data-accent-color='raspberry'],
+    [data-accent-color='azure'],
+    [data-accent-color='aura'],
+    [data-accent-color='nebula'],
+    [data-accent-color='sunlit'],
+    [data-accent-color='apricot'],
+    [data-accent-color='amber']
+  ) {
+  --text-on-action-satin: #f8fafc;
+  --ni-btn-on-accent: #fff;
+}
+
 /* 经典平面：切换回早先的页面底色与 1px 轻描边贴边短投影。 */
 .theme[data-stage-style='flat'] {
+  --ni-index-light: none;
   --ni-page: #fefefe;
   --ink-bg-rgb: 254 254 254;
   --ni-sh-page: 0 0 0 1px rgba(24, 30, 48, 0.07), 0 1px 2px rgba(24, 30, 48, 0.06);
+  --ni-inspector-bg: var(--ni-page);
+  --ni-sh-inspector: var(--ni-sh-page);
 }
 
 .theme[data-ni-mode='dark'][data-stage-style='flat'] {
   --ni-page: #1a1c20;
   --ink-bg-rgb: 26 28 32;
   --ni-sh-page: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --ni-inspector-bg: var(--ni-page);
+  --ni-sh-inspector: var(--ni-sh-page);
 }

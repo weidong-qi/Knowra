@@ -278,10 +278,10 @@
     pointer-events: auto;
   }
   .shellWithSidebar[data-sidebar-card='true'] {
-    grid-template-columns: var(--rail-size) calc(var(--sidebar-size) + var(--shell-gap)) minmax(0, 1fr);
+    grid-template-columns: var(--rail-size) calc(var(--sidebar-size) + var(--island-gap)) minmax(0, 1fr);
   }
   .shellWithSidebar[data-sidebar-card='true'] .contextSidebar {
-    margin-right: var(--shell-gap);
+    margin-right: var(--island-gap);
     box-shadow:
       0 0 0 1px rgb(var(--ink-rgb) / 0.06),
       0 2px 8px -4px rgb(var(--ink-rgb) / 0.08);
@@ -296,8 +296,8 @@
     outline: 1px solid var(--border-strong);
     outline-offset: -1px;
   }
-  /* 纸面柔影且侧栏贴合时，由网格伪元素承接整张双栏面板的外投影，避免右侧主面板的左向阴影污染侧栏接缝。 */
-  .shellWithSidebar[data-stage-style='soft'][data-sidebar-card='false']::before {
+  /* 侧栏贴合时，由网格伪元素承接整张双栏面板的外投影，避免右侧主面板的左向阴影污染侧栏接缝。 */
+  .shellWithSidebar[data-sidebar-card='false']::before {
     content: '';
     grid-column: 2 / 4;
     grid-row: var(--shell-content-row);
@@ -306,11 +306,50 @@
     box-shadow: var(--shadow-page);
     pointer-events: none;
   }
-  .shellWithSidebar[data-stage-style='soft'][data-sidebar-card='false'] .contextSidebar {
+  .shellWithSidebar[data-sidebar-card='false'] .contextSidebar {
     box-shadow: inset -1px 0 0 rgb(var(--ink-rgb) / 0.055);
   }
-  .shellWithSidebar[data-stage-style='soft'][data-sidebar-card='false'] .stage,
-  .shellWithSidebar[data-stage-style='soft'][data-sidebar-card='false'] .stage:focus-visible {
+  .shellWithSidebar[data-sidebar-card='false'] .stage,
+  .shellWithSidebar[data-sidebar-card='false'] .stage:focus-visible {
     box-shadow: none;
+    --stage-island-radius: 0 var(--shell-panel-radius) var(--shell-panel-radius) 0;
+    --stage-island-clip: inset(-48px -48px -48px 0);
+  }
+  .shell[data-inspector-style='float'] .workspaceStage:has([data-island-panel='desktop']) {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .shellWithSidebar[data-sidebar-card='false'][data-inspector-style='float']:has(
+      [data-island-panel='desktop']
+    )::before {
+    display: none;
+  }
+  .shellWithSidebar[data-sidebar-card='false'][data-inspector-style='float']:has([data-island-panel='desktop'])
+    .contextSidebar {
+    clip-path: inset(-48px 0 -48px -48px);
+    box-shadow:
+      inset -1px 0 0 rgb(var(--ink-rgb) / 0.055),
+      var(--shadow-page);
+  }
+}
+
+@media (min-width: 901px) {
+  .shell[data-inspector-style='float'] .workspaceStage:has([data-island-panel='wide']) {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .shellWithSidebar[data-sidebar-card='false'][data-inspector-style='float']:has([data-island-panel='wide'])::before {
+    display: none;
+  }
+  .shellWithSidebar[data-sidebar-card='false'][data-inspector-style='float']:has([data-island-panel='wide'])
+    .contextSidebar {
+    clip-path: inset(-48px 0 -48px -48px);
+    box-shadow:
+      inset -1px 0 0 rgb(var(--ink-rgb) / 0.055),
+      var(--shadow-page);
   }
 }

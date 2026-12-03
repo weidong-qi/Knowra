@@ -1,7 +1,15 @@
 .art {
   --art-color: var(--ni-ink-4, var(--text-muted));
-  --note-accent: #f59e0b;
-  --note-accent-dark: #d97706;
+  --doc-paper-bg: #fcfaf4;
+  --doc-back-bg: #efede8;
+  --doc-paper-line: rgba(24, 32, 48, 0.11);
+  --doc-paper-highlight: rgba(255, 255, 255, 0.96);
+  --doc-ink: #14161a;
+  --doc-meta: rgba(20, 22, 26, 0.36);
+  --doc-shadow: drop-shadow(0 7px 14px rgba(20, 28, 44, 0.13));
+  --aura-a: #f7ac86;
+  --aura-b: #91bded;
+  --aura-opacity: 0.94;
   display: grid;
   place-items: center;
   position: relative;
@@ -9,93 +17,437 @@
   height: 100px;
   flex: none;
 }
+:global([data-ni-mode='dark']) .art {
+  --doc-paper-bg: #303441;
+  --doc-back-bg: #2b2e37;
+  --doc-paper-line: rgba(255, 255, 255, 0.12);
+  --doc-paper-highlight: rgba(255, 255, 255, 0.22);
+  --doc-ink: #f3f4f6;
+  --doc-meta: rgba(255, 255, 255, 0.36);
+  --doc-shadow: drop-shadow(0 9px 18px rgba(0, 0, 0, 0.58));
+  --aura-opacity: 0.88;
+}
 .art[data-has-tag-color='true'] {
-  --note-accent: var(--art-color);
-  --note-accent-dark: color-mix(in srgb, var(--art-color) 82%, #000 18%);
+  --aura-a: var(--art-color);
+  --aura-b: color-mix(in srgb, var(--art-color) 42%, #ffbe98);
 }
 .art[data-color='blue'] {
   --art-color: var(--color-info, #4b91ea);
+  --aura-a: #2563eb;
+  --aura-b: #67e8f9;
 }
 .art[data-color='green'] {
   --art-color: var(--ink-success, #78b94d);
+  --aura-a: #16a34a;
+  --aura-b: #fde047;
 }
 .art[data-color='orange'] {
   --art-color: var(--ink-warning, #e4b343);
+  --aura-a: #ea580c;
+  --aura-b: #fcd34d;
 }
 .art[data-color='red'] {
   --art-color: var(--ink-danger, #df6a88);
+  --aura-a: #e11d48;
+  --aura-b: #fda4af;
 }
 .art[data-color='violet'] {
   --art-color: var(--ink-violet, #ac84eb);
+  --aura-a: #9333ea;
+  --aura-b: #f472b6;
+}
+.art[data-art-kind='pdf'][data-color='neutral'] {
+  --aura-a: #ff9c6f;
+  --aura-b: #bd8fbf;
+}
+:global([data-ni-theme='mono']) .art {
+  --aura-a: #64748b;
+  --aura-b: #cbd5e1;
+  --aura-opacity: 0.56;
+}
+:global([data-ni-theme='mono']) .art[data-art-kind='pdf'][data-color] {
+  --aura-a: #475569;
+  --aura-b: #94a3b8;
+  --aura-opacity: 0.68;
 }
 .art[data-color='folder'] {
   --art-color: var(--ni-accent, var(--accent));
 }
 .document,
 .folder {
+  grid-area: 1 / 1;
   overflow: visible;
   filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--ni-ink, #242b38) 16%, transparent));
-  transition: transform 160ms ease;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.document {
+  position: relative;
+  filter: var(--doc-shadow);
+}
+.pdfBack {
+  fill: var(--doc-back-bg);
+  stroke: var(--doc-paper-line);
+  stroke-width: 0.9;
+  transform-box: fill-box;
+  transform-origin: 10% 90%;
+  transform: rotate(3.2deg);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .paper {
-  fill: var(--ni-surf, var(--surface-page));
-  stroke: var(--ni-line-2, var(--border-subtle));
+  fill: var(--doc-paper-bg);
 }
-.noteFold {
-  fill: var(--note-accent-dark);
+.paperBorder {
+  fill: none;
+  stroke: var(--doc-paper-line);
+  stroke-width: 1;
 }
-.pdfFold {
-  fill: #b91c1c;
+.pdfMiddle {
+  fill: color-mix(in srgb, var(--doc-back-bg) 85%, var(--doc-ink));
+  transform-box: fill-box;
+  transform-origin: 10% 90%;
+  transform: rotate(1.5deg);
+  transition: transform 260ms ease;
 }
-.noteBadgeStart {
-  stop-color: var(--note-accent);
+.sun {
+  color: var(--aura-a);
 }
-.noteBadgeEnd {
-  stop-color: var(--note-accent-dark);
+.sky {
+  color: var(--aura-b);
 }
-.noteBadgeLabel {
-  fill: #fff;
-  font: 900 9px var(--font-ui);
-  letter-spacing: 0.1em;
+.auraDome {
+  opacity: var(--aura-opacity);
+  transition: transform 450ms ease;
+}
+.binding {
+  fill: var(--doc-paper-line);
+}
+.metaRule {
+  fill: var(--doc-ink);
+  opacity: 0.55;
+}
+.paperTitle {
+  fill: var(--doc-ink);
+  font:
+    italic 19.24px Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.085em;
   user-select: none;
 }
-.pdfLabel {
-  fill: #fff;
-  font: 900 9.5px var(--font-ui);
-  letter-spacing: 0.1em;
-  user-select: none;
+
+.art:is([data-file-icon-style='wrap'], [data-file-icon-style='poster'])[data-color='neutral'] {
+  --aura-a: #509ceb;
+  --aura-b: #ffac87;
 }
-.noteLine {
-  fill: var(--note-accent);
+.art:is([data-file-icon-style='wrap'], [data-file-icon-style='poster'])[data-color='neutral'][data-art-kind='pdf'] {
+  --aura-a: #ee405c;
+  --aura-b: #ffb36d;
 }
-.pdfLine {
-  fill: #ef4444;
+/* 硫酸纸腰封 V2：上半锐利纸刊排版 + 下半磨砂玻璃腰封透出双色光谱日晕。 */
+.art[data-file-icon-style='wrap-v2'] {
+  --doc-paper-bg: #f8f7f4;
+  --aura-opacity: 0.95;
+  --v2-band-top: rgba(255, 255, 255, 0.54);
+  --v2-band-bot: rgba(248, 250, 253, 0.72);
+  --v2-band-edge: rgba(255, 255, 255, 0.92);
+  --v2-band-shadow: rgba(24, 32, 48, 0.05);
+  --v2-meta-dot: rgba(20, 22, 26, 0.34);
+  --v2-meta-bar: rgba(15, 17, 21, 0.32);
+  --v2-code-ink: rgba(15, 17, 21, 0.58);
+  --v2-pdf-accent: #e11d48;
 }
-.folder {
-  filter: drop-shadow(0 3px 5px var(--ni-f-shadow, rgba(80, 40, 10, 0.18)));
+:global([data-ni-mode='dark']) .art[data-file-icon-style='wrap-v2'] {
+  --doc-paper-bg: #22252c;
+  --aura-opacity: 0.92;
+  --v2-band-top: rgba(36, 39, 48, 0.48);
+  --v2-band-bot: rgba(22, 24, 30, 0.68);
+  --v2-band-edge: rgba(255, 255, 255, 0.24);
+  --v2-band-shadow: rgba(0, 0, 0, 0.22);
+  --v2-meta-dot: rgba(255, 255, 255, 0.36);
+  --v2-meta-bar: rgba(255, 255, 255, 0.45);
+  --v2-code-ink: rgba(255, 255, 255, 0.72);
+  --v2-pdf-accent: #fb7185;
 }
-.folderBack {
-  fill: var(--ni-f-back, #f2a25f);
+.art[data-file-icon-style='wrap-v2'][data-color='neutral'] {
+  --aura-a: #2e90fa;
+  --aura-b: #ff8a5b;
 }
-.folderPaper {
-  fill: var(--ni-f-paper, var(--ni-surf, var(--surface-page)));
-  stroke: var(--ni-line-2, var(--border-subtle));
+.art[data-file-icon-style='wrap-v2'][data-art-kind='pdf'] {
+  --aura-a: #e11d48;
+  --aura-b: #fb923c;
+}
+:global([data-ni-theme='mono']) .art[data-file-icon-style='wrap-v2'] {
+  --aura-a: #64748b;
+  --aura-b: #cbd5e1;
+  --aura-opacity: 0.56;
+  --v2-pdf-accent: var(--doc-ink);
+}
+.art[data-file-icon-style='wrap-v2'] .paperTitle {
+  font:
+    600 11.5px Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.02em;
+}
+.art[data-file-icon-style='wrap-v2'][data-art-kind='pdf'] .paperTitle {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.art[data-file-icon-style='wrap-v2'] .bandEdge {
+  stroke: var(--v2-band-edge);
+  stroke-width: 1;
+}
+.v2BandTop {
+  stop-color: var(--v2-band-top);
+}
+.v2BandBottom {
+  stop-color: var(--v2-band-bot);
+}
+.v2BandShadow {
+  stroke: var(--v2-band-shadow);
   stroke-width: 0.8;
 }
-.folderPaperLine {
-  fill: var(--ni-f-paper-line, var(--ni-ink-4, var(--text-muted)));
-  opacity: 0.6;
+.v2MetaDot {
+  fill: var(--v2-meta-dot);
 }
-.folderStart {
-  stop-color: var(--ni-f-1, #ffd2a6);
+.v2PdfDot {
+  fill: var(--v2-pdf-accent);
 }
-.folderEnd {
-  stop-color: var(--ni-f-2, #ff9f56);
+.v2PrintLines {
+  stroke: var(--v2-meta-dot);
+  stroke-width: 1.7;
+  stroke-linecap: round;
 }
-.folderEdge {
-  stroke: var(--ni-f-edge, rgba(255, 255, 255, 0.55));
+.v2PrintCode {
+  font: 500 5.5px var(--ni-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  letter-spacing: 0.08em;
+  fill: var(--v2-code-ink);
+  user-select: none;
+}
+.v2MetaBar {
+  fill: var(--v2-meta-bar);
+}
+.v2PdfBar {
+  fill: var(--v2-pdf-accent);
+}
+.art[data-file-icon-style='poster'] .paperTitle {
+  font:
+    500 17px Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.art[data-file-icon-style='poster'][data-art-kind='pdf'] .paperTitle {
+  font-size: 15px;
+  font-weight: 700;
+}
+.art[data-file-icon-style='wrap'] .paperTitle {
+  font:
+    bold 13px Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+.printCode {
+  font:
+    4px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  fill: var(--doc-ink);
+  opacity: 0.68;
+}
+.printLines {
+  stroke: var(--doc-ink);
+  opacity: 0.38;
   stroke-width: 1.3;
   stroke-linecap: round;
+}
+.sunDot {
+  fill: var(--aura-a);
+}
+.bandEdge {
+  stroke: var(--doc-paper-highlight);
+  stroke-width: 0.9;
+}
+/* 腰封透出主色；无标签笔记仅以纸张分层和印记区分材质。 */
+.art[data-file-icon-style='wrap'] {
+  --aura-opacity: 1;
+}
+.art[data-file-icon-style='wrap'][data-color='neutral'][data-art-kind='document'] {
+  --aura-opacity: 0;
+}
+.art[data-file-icon-style='wrap'] .sky {
+  color: color-mix(in srgb, var(--aura-a) 54%, var(--aura-b));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-entry-item]:focus-within) .art {
+    --paper-lift: 1;
+  }
+  .art[data-file-icon-style='wrap-v2'] .document {
+    transform-origin: 50% 68%;
+    transform: perspective(420px)
+      translate(calc(var(--paper-x, 0) * 1.6px), calc(var(--paper-lift, 0) * -3.6px + var(--paper-y, 0) * 1px))
+      rotateX(calc(var(--paper-y, 0) * -5deg)) rotateY(calc(var(--paper-x, 0) * 6deg))
+      rotateZ(calc(var(--paper-x, 0) * 1deg));
+    transition: transform 380ms cubic-bezier(0.2, 0.72, 0.23, 1);
+  }
+  .art[data-file-icon-style='wrap-v2'] .paperBand {
+    transform-origin: 30px 42px;
+    transform: translateY(calc(var(--paper-lift, 0) * 2.6px + var(--paper-y, 0) * 0.7px))
+      skewY(calc(var(--paper-x, 0) * 1.7deg));
+    transition: transform 560ms cubic-bezier(0.18, 0.73, 0.26, 1);
+  }
+  .art:is([data-file-icon-style='wrap'], [data-file-icon-style='wrap-v2']) .auraDome {
+    transform: translate(calc(var(--paper-x, 0) * 2px), calc(var(--paper-lift, 0) * -3.5px + var(--paper-y, 0) * 1px));
+    transition: transform 640ms cubic-bezier(0.18, 0.73, 0.26, 1);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :global([data-entry-item]:hover) .art {
+    --paper-lift: 1;
+  }
+}
+
+.flatStack {
+  display: contents;
+}
+.glassStack {
+  grid-area: 1/1;
+  position: relative;
+  width: 60px;
+  height: 76px;
+  transform-style: preserve-3d;
+  --glass-glint: rgba(255, 255, 255, 0.76);
+  --glass-tint: rgba(208, 227, 241, 0.29);
+}
+:global([data-ni-mode='dark']) .glassStack {
+  --glass-glint: rgba(224, 242, 255, 0.28);
+  --glass-tint: rgba(141, 173, 202, 0.17);
+}
+.glassStack::before {
+  content: '';
+  position: absolute;
+  inset: 5px 4px;
+  border-radius: 7px;
+  background: var(--doc-back-bg);
+  border: 1px solid var(--doc-paper-line);
+  transform: translate3d(0, 1px, -2px);
+  box-shadow: 0 3px 6px #19263622;
+}
+.glassStack .document {
+  display: block;
+  filter: none;
+}
+.glassSleeve {
+  position: absolute;
+  inset: 40px 4px 5px;
+  border-radius: 1px 1px 7px 7px;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(118deg, var(--glass-glint) -24%, transparent 42%, var(--glass-tint) 74%, var(--glass-glint) 143%),
+    linear-gradient(0deg, var(--glass-tint), transparent);
+  border: 1px solid color-mix(in srgb, var(--doc-ink) 12%, transparent);
+  border-top-color: var(--glass-glint);
+  backdrop-filter: blur(2px) saturate(1.16);
+  box-shadow:
+    inset 1px 0 1px var(--glass-glint),
+    0 1px 1px #22304425;
+  color: var(--doc-ink);
+  font:
+    4px/1 ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  transform: translateZ(1px);
+}
+.glassSleeve span {
+  position: absolute;
+  left: 6px;
+  bottom: 8px;
+  opacity: 0.72;
+}
+.glassSleeve::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 9px;
+  height: 1.6px;
+  border-radius: 2px;
+  background: var(--aura-a);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glassStack {
+    transform-origin: 50% 68%;
+    transform: perspective(340px) translateY(calc(var(--paper-lift, 0) * -6px)) rotateX(calc(var(--paper-y, 0) * -8deg))
+      rotateY(calc(var(--paper-x, 0) * 12deg)) rotateZ(calc(var(--paper-x, 0) * 1.4deg));
+    transition: transform 330ms cubic-bezier(0.2, 0.72, 0.23, 1);
+  }
+  .glassStack::before {
+    transform: translate3d(0, 1px, calc(-2px - var(--paper-lift, 0) * 2px));
+    box-shadow: calc(var(--paper-x, 0) * -2px) calc(3px + var(--paper-lift, 0) * 5px)
+      calc(6px + var(--paper-lift, 0) * 3px) #19263633;
+    transition:
+      transform 0.4s,
+      box-shadow 0.4s;
+  }
+  .glassSleeve {
+    transform: translate3d(0, calc(var(--paper-lift, 0) * 1.3px), calc(1px + var(--paper-lift, 0) * 4px));
+    background-size:
+      145% 100%,
+      100% 100%;
+    background-position:
+      calc(50% + var(--paper-x, 0) * 40%) center,
+      center;
+    transition:
+      transform 500ms cubic-bezier(0.2, 0.72, 0.23, 1),
+      background-position 0.45s;
+  }
+}
+.folder {
+  --ni-folder-color: var(--ni-folder-tone, var(--ni-accent, var(--accent, #2563eb)));
+  filter: drop-shadow(0 5px 10px color-mix(in srgb, var(--ni-folder-color) 14%, rgba(20, 26, 40, 0.08)))
+    drop-shadow(0 2px 4px rgba(20, 26, 40, 0.05));
+}
+.folderBackStart {
+  stop-color: var(--ni-folder-back-start, var(--ni-folder-color));
+}
+.folderBackEnd {
+  stop-color: var(--ni-folder-back-end, color-mix(in srgb, var(--ni-folder-color) 84%, #000));
+}
+.folderPaper {
+  fill: rgba(255, 255, 255, 0.94);
+}
+.folderPaperBack {
+  fill: rgba(255, 255, 255, 0.7);
+}
+.folderPaperLine {
+  fill: color-mix(in srgb, var(--ni-folder-color) 35%, transparent);
+}
+.folderPaperDot {
+  fill: color-mix(in srgb, var(--ni-folder-color) 65%, transparent);
+}
+.folderStart {
+  stop-color: var(--ni-folder-front-start, color-mix(in srgb, var(--ni-folder-color) 52%, #fff));
+  stop-opacity: 0.72;
+}
+.folderEnd {
+  stop-color: var(--ni-folder-front-end, var(--ni-folder-color));
+  stop-opacity: 0.88;
+}
+.folderEdge {
+  stroke: rgba(255, 255, 255, 0.48);
+  stroke-width: 1;
+}
+.folderAccentBar {
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+:global([data-ni-mode='dark']) .folderEdge {
+  stroke: rgba(255, 255, 255, 0.28);
+}
+:global([data-ni-mode='dark']) .folderPaper {
+  fill: rgba(255, 255, 255, 0.86);
 }
 /* 卡片 PDF（叠页）：三页竖版纸扇形叠放，红色 PDF 角标，左侧一个大号水印；颜色沿用封面的 --art-color。 */
 .art.cover[data-color='pdf'] {
@@ -316,9 +668,23 @@
   :global([data-entry-item]:hover) .art::before {
     opacity: 1;
   }
-  :global([data-entry-item]:hover) .art .document,
   :global([data-entry-item]:hover) .art .folder {
     transform: translateY(-2px);
+  }
+  :global([data-entry-item]:hover)
+    .art:not([data-file-icon-style='wrap']):not([data-file-icon-style='wrap-v2'])
+    .document {
+    transform: perspective(330px) translate(calc(var(--paper-x, 0) * 3px), calc(-7px + var(--paper-y, 0) * 2px))
+      rotateX(calc(5deg - var(--paper-y, 0) * 13deg)) rotateY(calc(var(--paper-x, 0) * 16deg))
+      rotateZ(calc(-1deg + var(--paper-x, 0) * 3deg));
+  }
+  :global([data-entry-item]:hover)
+    .art:not([data-file-icon-style='wrap']):not([data-file-icon-style='wrap-v2'])
+    .auraDome {
+    transform: translate(calc(var(--paper-x, 0) * 4px), calc(-8px + var(--paper-y, 0) * 2px));
+  }
+  :global([data-entry-item]:hover) .art .pdfBack {
+    transform: rotate(8deg);
   }
   :global([data-entry-item]:hover) .art .pdfPages {
     transform: translateY(-2px);
@@ -328,9 +694,23 @@
     transform: rotate(-2deg) translateY(-2px);
   }
 }
-:global([data-entry-item]:focus-within) .art .document,
 :global([data-entry-item]:focus-within) .art .folder {
   transform: translateY(-2px);
+}
+:global([data-entry-item]:focus-within)
+  .art:not([data-file-icon-style='wrap']):not([data-file-icon-style='wrap-v2'])
+  .document {
+  transform: perspective(330px) translate(calc(var(--paper-x, 0) * 3px), calc(-7px + var(--paper-y, 0) * 2px))
+    rotateX(calc(5deg - var(--paper-y, 0) * 13deg)) rotateY(calc(var(--paper-x, 0) * 16deg))
+    rotateZ(calc(-1deg + var(--paper-x, 0) * 3deg));
+}
+:global([data-entry-item]:focus-within)
+  .art:not([data-file-icon-style='wrap']):not([data-file-icon-style='wrap-v2'])
+  .auraDome {
+  transform: translate(calc(var(--paper-x, 0) * 4px), calc(-8px + var(--paper-y, 0) * 2px));
+}
+:global([data-entry-item]:focus-within) .art .pdfBack {
+  transform: rotate(8deg);
 }
 :global([data-entry-item]:focus-within) .art .pdfPages {
   transform: translateY(-2px);
@@ -339,11 +719,23 @@
 :global([data-entry-item]:focus-within) .art .folderSheet {
   transform: rotate(-2deg) translateY(-2px);
 }
+:global([data-entry-item]:focus-within) .art .pdfMiddle {
+  transform: rotate(4deg);
+}
+@media (hover: hover) {
+  :global([data-entry-item]:hover) .art .pdfMiddle {
+    transform: rotate(4deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .art::before {
     transition: none;
   }
   .art .document,
+  .art .auraDome,
+  .art .paperBand,
+  .art .pdfMiddle,
+  .art .pdfBack,
   .art .folder,
   .art .sheet,
   .art .pdfPages,
@@ -353,9 +745,17 @@
   :global([data-entry-item]) .art[data-art-kind] .pdfPages {
     transform: none;
   }
+  :global([data-entry-item]) .art[data-art-kind] .folder,
   :global([data-entry-item]) .art[data-art-kind] .document,
-  :global([data-entry-item]) .art[data-art-kind] .folder {
+  :global([data-entry-item]) .art[data-art-kind] .paperBand,
+  :global([data-entry-item]) .art[data-art-kind] .auraDome {
     transform: none;
+  }
+  :global([data-entry-item]) .art[data-art-kind] .pdfMiddle {
+    transform: rotate(1.5deg);
+  }
+  :global([data-entry-item]) .art[data-art-kind] .pdfBack {
+    transform: rotate(3.2deg);
   }
   :global([data-entry-item]) .art[data-art-kind] .sheet,
   :global([data-entry-item]) .art[data-art-kind] .folderSheet {

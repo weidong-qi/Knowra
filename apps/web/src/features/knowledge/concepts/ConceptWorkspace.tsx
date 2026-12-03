@@ -255,292 +255,296 @@ export function ConceptWorkspace({
         }
       }}
     >
-      <LibraryIndexHeader
-        title="概念"
-        count={candidates.length}
-        icon={<KnowledgeIcon size={17} />}
-        breadcrumb={
-          <PathTrail
-            path={[
-              { id: 'knowledge', label: '知识库', onNavigate: () => navigate('/knowledge') },
-              { id: 'concepts', label: '概念', current: true }
-            ]}
-            variant="top"
+      <div className={indexStyles.primaryIsland}>
+        <LibraryIndexHeader
+          title="概念"
+          count={candidates.length}
+          icon={<KnowledgeIcon size={17} />}
+          breadcrumb={
+            <PathTrail
+              path={[
+                { id: 'knowledge', label: '知识库', onNavigate: () => navigate('/knowledge') },
+                { id: 'concepts', label: '概念', current: true }
+              ]}
+              variant="top"
+            />
+          }
+        >
+          <ConceptIndexTools
+            query={query}
+            onQueryChange={changeQuery}
+            scope={scope}
+            onScopeChange={changeScope}
+            display={display}
+            counts={counts}
+            canWrite={write}
+            busy={state.pending || !itemsReady}
+            inspectorOpen={inspectorOpen}
+            onToggleInspector={() => setInspectorOpen(value => !value)}
+            onRefresh={reload}
+            onCreate={() => setEditor('new')}
           />
-        }
-      >
-        <ConceptIndexTools
-          query={query}
-          onQueryChange={changeQuery}
-          scope={scope}
-          onScopeChange={changeScope}
-          display={display}
-          counts={counts}
-          canWrite={write}
-          busy={state.pending || !itemsReady}
-          inspectorOpen={inspectorOpen}
-          onToggleInspector={() => setInspectorOpen(value => !value)}
-          onRefresh={reload}
-          onCreate={() => setEditor('new')}
-        />
-      </LibraryIndexHeader>
-      <WorkspacePanelBody className={indexStyles.content}>
-        {!canWrite ? (
-          <p className={styles.notice} role="status">
-            当前资料库为只读模式，可以浏览概念，暂不能修改。
-          </p>
-        ) : null}
-        {state.error || itemError ? (
-          <div className={indexStyles.loadError} role="alert">
-            <span>
-              {state.unavailable ? '当前资料库暂不支持概念，请升级云端与 Mac 应用。' : state.error || itemError}
-            </span>
-            <Button variant="ghost" size="compact" onPress={reload}>
-              重新加载概念
-            </Button>
-          </div>
-        ) : null}
-        {state.undo ? (
-          <div className={styles.notice} role="status">
-            <span>概念已删除，知识点正文保留。</span>
-            {write ? (
-              <Button
-                size="compact"
-                onPress={() => {
-                  const undo = state.undo!;
-                  void run({
-                    type: 'undeleteConcept',
-                    operationId: randomId(),
-                    id: undo.id,
-                    expectedRevision: undo.revision
-                  }).then(saved => {
-                    if (saved) {
-                      store.dismissUndo();
-                      onSelect(undo.id);
-                    }
-                  });
-                }}
-              >
-                撤销删除
+        </LibraryIndexHeader>
+        <WorkspacePanelBody className={indexStyles.content}>
+          {!canWrite ? (
+            <p className={styles.notice} role="status">
+              当前资料库为只读模式，可以浏览概念，暂不能修改。
+            </p>
+          ) : null}
+          {state.error || itemError ? (
+            <div className={indexStyles.loadError} role="alert">
+              <span>
+                {state.unavailable ? '当前资料库暂不支持概念，请升级云端与 Mac 应用。' : state.error || itemError}
+              </span>
+              <Button variant="ghost" size="compact" onPress={reload}>
+                重新加载概念
               </Button>
-            ) : null}
-            <Button size="compact" variant="ghost" onPress={() => store.dismissUndo()}>
-              关闭提示
-            </Button>
-          </div>
-        ) : null}
-        {draftError ? (
-          <p className={styles.notice} role="alert">
-            {draftError}
-          </p>
-        ) : null}
-        {definitionDrafts?.length ? (
-          <section className={styles.notice} aria-label="未保存的定义草稿">
-            <strong>有 {definitionDrafts.length} 条定义草稿尚未保存</strong>
-            {definitionDrafts.map(draft => (
-              <Fragment key={draft.candidateId}>
+            </div>
+          ) : null}
+          {state.undo ? (
+            <div className={styles.notice} role="status">
+              <span>概念已删除，知识点正文保留。</span>
+              {write ? (
                 <Button
                   size="compact"
-                  variant="ghost"
-                  isDisabled={!write || !onCreateItem || Boolean(definitionLink.task)}
-                  onPress={() => restoreDefinition(draft)}
+                  onPress={() => {
+                    const undo = state.undo!;
+                    void run({
+                      type: 'undeleteConcept',
+                      operationId: randomId(),
+                      id: undo.id,
+                      expectedRevision: undo.revision
+                    }).then(saved => {
+                      if (saved) {
+                        store.dismissUndo();
+                        onSelect(undo.id);
+                      }
+                    });
+                  }}
                 >
-                  恢复定义草稿：{draft.value.title || draft.definitionTarget!.conceptName}
+                  撤销删除
                 </Button>
-                <Button
-                  size="compact"
-                  variant="ghost"
-                  onPress={() =>
-                    downloadTextFile(
-                      `${draft.value.title || '定义'}-恢复草稿.json`,
-                      JSON.stringify(draft, null, 2),
-                      'application/json;charset=utf-8'
-                    )
-                  }
-                >
-                  导出定义草稿：{draft.value.title || draft.definitionTarget!.conceptName}
-                </Button>
-              </Fragment>
-            ))}
-          </section>
-        ) : null}
-        {definitionLink.task ? (
-          <div className={styles.notice} role={definitionLink.error ? 'alert' : 'status'}>
-            <span>
-              {definitionLink.pending
-                ? `定义知识已保存，正在挂入“${definitionLink.task.concept.name}”…`
-                : `定义知识已保存，但未能挂入“${definitionLink.task.concept.name}”：${definitionLink.error}`}
-            </span>
-            {!definitionLink.pending ? (
-              <>
-                <Button size="compact" isDisabled={!write || state.pending} onPress={() => void definitionLink.retry()}>
-                  重试挂入
-                </Button>
-                <Button size="compact" variant="ghost" onPress={() => onOpenItem(definitionLink.task!.item.id)}>
-                  查看已保存知识点
-                </Button>
-                <Button size="compact" variant="ghost" onPress={definitionLink.dismiss}>
-                  稍后处理
-                </Button>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-        <div className={indexStyles.indexWrap}>
-          <section className={indexStyles.indexMain} aria-label="概念列表">
-            <div
-              className={indexStyles.listScroll}
-              tabIndex={0}
-              aria-label="概念列表内容"
-              role="region"
-              onKeyDown={handleKnowledgeListKeys}
-            >
-              {state.status === 'loading' || state.status === 'idle' ? <LoadingState label="正在加载概念…" /> : null}
-              <ul
-                className={display.view === 'card' ? indexStyles.cardGrid : indexStyles.rows}
-                aria-label={display.view === 'card' ? '概念卡片视图' : '概念列表视图'}
-              >
-                {candidates.map(row => {
-                  const count = countsById.get(row.id) ?? { subject: 0, mentions: 0 };
-                  return (
-                    <li key={row.id} data-entry-item>
-                      <PressableButton
-                        className={
-                          display.view === 'card' ? `${indexStyles.card} ${styles.conceptCard}` : indexStyles.row
-                        }
-                        aria-current={row.id === selectedId ? 'true' : undefined}
-                        onPress={() => onSelect(row.id)}
-                      >
-                        <span className={styles.conceptName}>
-                          <strong>{row.name}</strong>
-                          {display.properties.sense && row.sense ? <span>{row.sense}</span> : null}
-                        </span>
-                        {display.properties.counts ? (
-                          <span className={styles.conceptCounts}>
-                            主体 {count.subject} · 提及 {count.mentions}
-                          </span>
-                        ) : null}
-                        {display.properties.status ? (
-                          <span className={indexStyles.status} data-status={row.reviewStatus}>
-                            <i aria-hidden="true" />
-                            {row.reviewStatus === 'archived' ? '已归档' : row.focus === 'active' ? '关注' : '不关注'}
-                          </span>
-                        ) : null}
-                        {display.properties.updated ? (
-                          <small className={indexStyles.updated}>{formatUpdatedAt(row.updatedAt)}</small>
-                        ) : null}
-                      </PressableButton>
-                    </li>
-                  );
-                })}
-              </ul>
-              {!candidates.length && state.status === 'ready' ? (
-                <div className={indexStyles.empty}>
-                  <EmptyArt variant={query ? 'search' : 'knowledge'} />
-                  <strong>{query || scope !== 'all' ? '暂无符合条件的概念' : '还没有概念'}</strong>
-                  <p>
-                    {query || scope !== 'all'
-                      ? '试试其他关键词或清除筛选。'
-                      : '新建概念，再将已有知识点作为主体或提及挂入。'}
-                  </p>
-                  {query || scope !== 'all' ? (
-                    <Button
-                      variant="ghost"
-                      onPress={() => {
-                        if (onResetFilters) onResetFilters();
-                        else {
-                          changeQuery('');
-                          changeScope('all');
-                        }
-                      }}
-                    >
-                      清除搜索与筛选
-                    </Button>
-                  ) : write ? (
-                    <Button onPress={() => setEditor('new')}>新建概念</Button>
-                  ) : null}
-                </div>
+              ) : null}
+              <Button size="compact" variant="ghost" onPress={() => store.dismissUndo()}>
+                关闭提示
+              </Button>
+            </div>
+          ) : null}
+          {draftError ? (
+            <p className={styles.notice} role="alert">
+              {draftError}
+            </p>
+          ) : null}
+          {definitionDrafts?.length ? (
+            <section className={styles.notice} aria-label="未保存的定义草稿">
+              <strong>有 {definitionDrafts.length} 条定义草稿尚未保存</strong>
+              {definitionDrafts.map(draft => (
+                <Fragment key={draft.candidateId}>
+                  <Button
+                    size="compact"
+                    variant="ghost"
+                    isDisabled={!write || !onCreateItem || Boolean(definitionLink.task)}
+                    onPress={() => restoreDefinition(draft)}
+                  >
+                    恢复定义草稿：{draft.value.title || draft.definitionTarget!.conceptName}
+                  </Button>
+                  <Button
+                    size="compact"
+                    variant="ghost"
+                    onPress={() =>
+                      downloadTextFile(
+                        `${draft.value.title || '定义'}-恢复草稿.json`,
+                        JSON.stringify(draft, null, 2),
+                        'application/json;charset=utf-8'
+                      )
+                    }
+                  >
+                    导出定义草稿：{draft.value.title || draft.definitionTarget!.conceptName}
+                  </Button>
+                </Fragment>
+              ))}
+            </section>
+          ) : null}
+          {definitionLink.task ? (
+            <div className={styles.notice} role={definitionLink.error ? 'alert' : 'status'}>
+              <span>
+                {definitionLink.pending
+                  ? `定义知识已保存，正在挂入“${definitionLink.task.concept.name}”…`
+                  : `定义知识已保存，但未能挂入“${definitionLink.task.concept.name}”：${definitionLink.error}`}
+              </span>
+              {!definitionLink.pending ? (
+                <>
+                  <Button
+                    size="compact"
+                    isDisabled={!write || state.pending}
+                    onPress={() => void definitionLink.retry()}
+                  >
+                    重试挂入
+                  </Button>
+                  <Button size="compact" variant="ghost" onPress={() => onOpenItem(definitionLink.task!.item.id)}>
+                    查看已保存知识点
+                  </Button>
+                  <Button size="compact" variant="ghost" onPress={definitionLink.dismiss}>
+                    稍后处理
+                  </Button>
+                </>
               ) : null}
             </div>
-          </section>
-          {inspectorOpen ? (
-            <LibraryInspector
-              label="概念检查器"
-              onClose={() => {
-                setInspectorOpen(false);
-                onSelect(null);
-              }}
-            >
-              {concept ? (
-                <>
-                  <ConceptDetail
-                    key={concept.id}
-                    concept={concept}
-                    items={itemsById}
-                    links={links}
-                    definitions={conceptDefinitions(state, items, concept.id)}
-                    write={write}
-                    pending={state.pending}
-                    onEdit={() => setEditor(concept)}
-                    onOpenGraph={() => navigate(`/knowledge/graph?concept=${encodeURIComponent(concept.id)}`)}
-                    onAttach={() => setLinkOpen(true)}
-                    onWriteDefinition={
-                      onCreateItem && !definitionLink.task ? () => writeDefinition(concept) : undefined
-                    }
-                    onOpenItem={onOpenItem}
-                    onAction={key => {
-                      if (key === 'merge' || key === 'delete') setAction(key);
-                      else if (key === 'focus')
-                        void run({
-                          ...base(concept),
-                          type: 'updateConcept',
-                          patch: { focus: concept.focus === 'active' ? 'muted' : 'active' }
-                        });
-                      else
-                        void run({
-                          ...base(concept),
-                          type: concept.reviewStatus === 'archived' ? 'restoreConcept' : 'archiveConcept'
-                        });
-                    }}
-                    onRole={link => {
-                      void run({
-                        ...base(concept),
-                        type: 'setLinkRole',
-                        linkIds: [link.id],
-                        role: link.role === 'subject' ? 'mentions' : 'subject'
-                      });
-                    }}
-                    onRemove={(ids, move) => setRemoval({ ids, move })}
-                  />
-                  <ConceptRelationSection
-                    key={`relations:${concept.id}`}
-                    concept={concept}
-                    items={items}
-                    store={store}
-                    canWrite={write}
-                    onOpenConcept={onSelect}
-                    onOpenItem={onOpenItem}
-                  />
-                </>
-              ) : (
-                <div className={indexStyles.empty}>
-                  <KnowledgeIcon size={26} />
-                  <strong>
-                    {selectedId && state.status === 'ready' ? '此概念已删除或合并' : '选择一个概念以查看详情'}
-                  </strong>
-                  <p>这里会显示概念信息和挂靠知识点。</p>
-                </div>
-              )}
-            </LibraryInspector>
           ) : null}
-        </div>
-      </WorkspacePanelBody>
-      <WorkspacePanelFooter className={indexStyles.footer}>
-        <span>
-          显示 {candidates.length} / {state.concepts.filter(row => !row.deletedAt).length} 个概念
-        </span>
-        <span>主体：知识讲述它 · 提及：知识用到它</span>
-      </WorkspacePanelFooter>
+          <div className={indexStyles.indexWrap}>
+            <section className={indexStyles.indexMain} aria-label="概念列表">
+              <div
+                className={indexStyles.listScroll}
+                tabIndex={0}
+                aria-label="概念列表内容"
+                role="region"
+                onKeyDown={handleKnowledgeListKeys}
+              >
+                {state.status === 'loading' || state.status === 'idle' ? <LoadingState label="正在加载概念…" /> : null}
+                <ul
+                  className={display.view === 'card' ? indexStyles.cardGrid : indexStyles.rows}
+                  aria-label={display.view === 'card' ? '概念卡片视图' : '概念列表视图'}
+                >
+                  {candidates.map(row => {
+                    const count = countsById.get(row.id) ?? { subject: 0, mentions: 0 };
+                    return (
+                      <li key={row.id} data-entry-item>
+                        <PressableButton
+                          className={
+                            display.view === 'card' ? `${indexStyles.card} ${styles.conceptCard}` : indexStyles.row
+                          }
+                          aria-current={row.id === selectedId ? 'true' : undefined}
+                          onPress={() => onSelect(row.id)}
+                        >
+                          <span className={styles.conceptName}>
+                            <strong>{row.name}</strong>
+                            {display.properties.sense && row.sense ? <span>{row.sense}</span> : null}
+                          </span>
+                          {display.properties.counts ? (
+                            <span className={styles.conceptCounts}>
+                              主体 {count.subject} · 提及 {count.mentions}
+                            </span>
+                          ) : null}
+                          {display.properties.status ? (
+                            <span className={indexStyles.status} data-status={row.reviewStatus}>
+                              <i aria-hidden="true" />
+                              {row.reviewStatus === 'archived' ? '已归档' : row.focus === 'active' ? '关注' : '不关注'}
+                            </span>
+                          ) : null}
+                          {display.properties.updated ? (
+                            <small className={indexStyles.updated}>{formatUpdatedAt(row.updatedAt)}</small>
+                          ) : null}
+                        </PressableButton>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {!candidates.length && state.status === 'ready' ? (
+                  <div className={indexStyles.empty}>
+                    <EmptyArt variant={query ? 'search' : 'knowledge'} />
+                    <strong>{query || scope !== 'all' ? '暂无符合条件的概念' : '还没有概念'}</strong>
+                    <p>
+                      {query || scope !== 'all'
+                        ? '试试其他关键词或清除筛选。'
+                        : '新建概念，再将已有知识点作为主体或提及挂入。'}
+                    </p>
+                    {query || scope !== 'all' ? (
+                      <Button
+                        variant="ghost"
+                        onPress={() => {
+                          if (onResetFilters) onResetFilters();
+                          else {
+                            changeQuery('');
+                            changeScope('all');
+                          }
+                        }}
+                      >
+                        清除搜索与筛选
+                      </Button>
+                    ) : write ? (
+                      <Button onPress={() => setEditor('new')}>新建概念</Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          </div>
+        </WorkspacePanelBody>
+        <WorkspacePanelFooter className={indexStyles.footer}>
+          <span>
+            显示 {candidates.length} / {state.concepts.filter(row => !row.deletedAt).length} 个概念
+          </span>
+          <span>主体：知识讲述它 · 提及：知识用到它</span>
+        </WorkspacePanelFooter>
+      </div>
+      {inspectorOpen ? (
+        <LibraryInspector
+          label="概念检查器"
+          onClose={() => {
+            setInspectorOpen(false);
+            onSelect(null);
+          }}
+        >
+          {concept ? (
+            <>
+              <ConceptDetail
+                key={concept.id}
+                concept={concept}
+                items={itemsById}
+                links={links}
+                definitions={conceptDefinitions(state, items, concept.id)}
+                write={write}
+                pending={state.pending}
+                onEdit={() => setEditor(concept)}
+                onOpenGraph={() => navigate(`/knowledge/graph?concept=${encodeURIComponent(concept.id)}`)}
+                onAttach={() => setLinkOpen(true)}
+                onWriteDefinition={onCreateItem && !definitionLink.task ? () => writeDefinition(concept) : undefined}
+                onOpenItem={onOpenItem}
+                onAction={key => {
+                  if (key === 'merge' || key === 'delete') setAction(key);
+                  else if (key === 'focus')
+                    void run({
+                      ...base(concept),
+                      type: 'updateConcept',
+                      patch: { focus: concept.focus === 'active' ? 'muted' : 'active' }
+                    });
+                  else
+                    void run({
+                      ...base(concept),
+                      type: concept.reviewStatus === 'archived' ? 'restoreConcept' : 'archiveConcept'
+                    });
+                }}
+                onRole={link => {
+                  void run({
+                    ...base(concept),
+                    type: 'setLinkRole',
+                    linkIds: [link.id],
+                    role: link.role === 'subject' ? 'mentions' : 'subject'
+                  });
+                }}
+                onRemove={(ids, move) => setRemoval({ ids, move })}
+              />
+              <ConceptRelationSection
+                key={`relations:${concept.id}`}
+                concept={concept}
+                items={items}
+                store={store}
+                canWrite={write}
+                onOpenConcept={onSelect}
+                onOpenItem={onOpenItem}
+              />
+            </>
+          ) : (
+            <div className={indexStyles.empty}>
+              <KnowledgeIcon size={26} />
+              <strong>
+                {selectedId && state.status === 'ready' ? '此概念已删除或合并' : '选择一个概念以查看详情'}
+              </strong>
+              <p>这里会显示概念信息和挂靠知识点。</p>
+            </div>
+          )}
+        </LibraryInspector>
+      ) : null}
       {editor ? (
         <ConceptEditor
           key={editor === 'new' ? 'new' : editor.id}

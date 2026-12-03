@@ -1199,11 +1199,7 @@ test('V4-07 文档检查器呈现真实信息并保证切换笔记时草稿不�
       tabs: closedTabsWidth - ((await noteTabs.boundingBox())?.width ?? 0)
     }))
     .toEqual({ inspector: 288, rail: 50, context: 240, tabs: 0 });
-  // 检查器是带 shell-gap 顶/底留白的独立卡片，不能用旧的完全齐顶约束。
-  const shellGap = await inspector.evaluate(element =>
-    Number.parseFloat(getComputedStyle(element).getPropertyValue('--shell-gap'))
-  );
-  expect(Number.isFinite(shellGap)).toBe(true);
+  // 检查器默认采用全高三岛样式，与上下文侧栏等高对齐。
   await expect
     .poll(async () => {
       const [inspectorBox, tabsBox, contextBox] = await Promise.all([
@@ -1213,12 +1209,12 @@ test('V4-07 文档检查器呈现真实信息并保证切换笔记时草稿不�
       ]);
       if (!inspectorBox || !tabsBox || !contextBox) return null;
       return {
-        insetTop: Math.abs(inspectorBox.y - contextBox.y - shellGap) <= 1,
-        insetBottom: Math.abs(contextBox.y + contextBox.height - inspectorBox.y - inspectorBox.height - shellGap) <= 1,
+        alignedTop: Math.abs(inspectorBox.y - contextBox.y) <= 1,
+        alignedHeight: Math.abs(inspectorBox.height - contextBox.height) <= 1,
         belowTabs: inspectorBox.y >= tabsBox.y + tabsBox.height - 1
       };
     })
-    .toEqual({ insetTop: true, insetBottom: true, belowTabs: true });
+    .toEqual({ alignedTop: true, alignedHeight: true, belowTabs: true });
   await expect
     .poll(async () => ({
       inspector: await inspector.evaluate(element => getComputedStyle(element).backgroundColor),

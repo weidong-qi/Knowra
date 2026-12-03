@@ -11,7 +11,7 @@ import {
 } from '../../components/ui';
 import { PathTrail } from '../../shell/PathTrail';
 import type { PathSegment } from '../../shell/path';
-import { PlusIcon, MoreHorizontalIcon, SettingsIcon, CheckIcon, NoteIcon } from '../../components/icons/knowra';
+import { PlusIcon, MoreHorizontalIcon, SettingsIcon, CheckIcon } from '../../components/icons/knowra';
 import { notesIndexAppearanceProps } from './NotesIndexAppearance';
 import { useNotesIndexAppearance } from './notesIndexAppearanceModel';
 import styles from './NotesIndexView.module.css';
@@ -102,18 +102,15 @@ export function NotesIndexHeader({
   );
   return (
     <header className={styles.header}>
-      <div className={styles.heading}>
-        <NoteIcon size={17} />
-        <strong>{path.at(-1)?.label ?? '笔记索引'}</strong>
+      <nav className={styles.breadcrumb} aria-label="当前位置" title={path.map(segment => segment.label).join(' / ')}>
+        <PathTrail path={path} variant="top" className={styles.indexTrail} />
         <span
+          className={styles.pathCount}
           title={`当前已加载 ${count - folderCount} 份资料${folderCount ? `、${folderCount} 个文件夹` : ''}`}
           aria-label={`已加载 ${count} 项`}
         >
-          {count}
+          {count} 项
         </span>
-      </div>
-      <nav className={styles.breadcrumb} aria-label="当前位置" title={path.map(segment => segment.label).join(' / ')}>
-        <PathTrail path={path} variant="top" />
       </nav>
       {renderTools ? (
         renderTools({ more, create })

@@ -14,6 +14,8 @@
   --surface-page: #fefefe;
   --surface-sidebar-solid: #fafafb;
   --surface-sidebar: #fafafb;
+  --surface-inspector-float: linear-gradient(180deg, #fcfdfe, #f6f8fb);
+  --surface-inspector-docked: color-mix(in srgb, var(--text-primary) 4.5%, var(--surface-page));
   --surface-raised: #fff;
   --surface-sunken: #eaedf0;
   --surface-hover: rgb(24 30 48 / 5.5%);
@@ -110,6 +112,7 @@
   --shadow-page:
     0 0 0 1px rgb(24 30 48 / 7%), var(--shadow-panel-contact), 0 6px 18px -6px rgb(24 30 48 / 10%),
     0 22px 48px -18px rgb(24 30 48 / 14%);
+  --shadow-inspector-float: inset 0 1px 0 #ffffff, var(--shadow-page);
   --shadow-popover: 0 0 0 1px rgb(24 30 48 / 8%), 0 4px 10px rgb(24 30 48 / 6%), 0 24px 64px -12px rgb(24 30 48 / 28%);
   /* 形状与圆角分档：
    * 1. 胶囊/圆形（--radius-pill: 999px）：轻量操作、标签、工具栏搜索与分段切换。
@@ -130,6 +133,7 @@
   --space-6: 32px;
   --space-7: 48px;
   --shell-gap: 8px;
+  --island-gap: 4px;
   --topbar-size: 42px;
   --rail-size: 50px;
   --rail-button-size: 36px;
@@ -294,6 +298,8 @@
 
 /* 细缘白玻璃操作栏；深色模式沿用现有深色玻璃与文字层级。 */
 [data-ni-mode='dark'] {
+  --surface-inspector-float: linear-gradient(180deg, #292d37, #21242c);
+  --shadow-inspector-float: inset 0 1px 0 rgb(255 255 255 / 12%), var(--shadow-page);
   --surface-toolbar-glass: var(--surface-action-glass-hover, var(--surface-page));
   --text-toolbar-glass: var(--text-secondary);
   --shadow-toolbar-glass: var(--shadow-action-glass, var(--shadow-control));

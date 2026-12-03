@@ -11,11 +11,9 @@
   --inspector-meta-size: 12px;
   /* 小字在卡片、悬停与选中底色上仍保持可读，不改变全局灰阶。 */
   --inspector-meta-color: color-mix(in srgb, var(--text-secondary) 70%, var(--text-primary));
-  /* 丝缎微立体浮岛：接近纯白的微蓝灰线性渐变，配顶部 1.5px 高光与极微底边内影，深色模式切为深炭灰微立体。 */
-  --inspector-card-bg: linear-gradient(180deg, #fcfdfe, #f6f8fb);
-  --inspector-shadow:
-    inset 0 1.5px 0 #ffffff, inset 0 -1px 0 rgb(24 34 54 / 3%), 0 0 0 1px rgb(24 34 54 / 7.5%),
-    0 6px 20px -10px rgb(24 34 54 / 14%), 0 1px 2px rgb(24 34 54 / 4%);
+  /* 全高浮岛右栏：直接坐落在外壳底色上，统一使用 --radius-panel 与共享浮岛令牌。 */
+  --inspector-card-bg: var(--surface-inspector-float, linear-gradient(180deg, #fcfdfe, #f6f8fb));
+  --inspector-shadow: var(--shadow-inspector-float, var(--shadow-page));
   /* 分隔线：偏浅，两端渐隐，不触及卡片边缘。 */
   --inspector-line: linear-gradient(
     90deg,
@@ -30,28 +28,18 @@
   display: none;
   flex-direction: column;
   overflow: hidden;
-  /* 单独的卡片：四周留出呼吸间距，使用 16px 大圆角与丝缎微立体质感。 */
-  margin: var(--shell-gap, 8px) var(--shell-gap, 8px) var(--shell-gap, 8px) 0;
+  margin: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: var(--ni-ctx-glow, none), var(--inspector-card-bg);
   box-shadow: var(--inspector-shadow);
-}
-
-:global([data-ni-mode='dark']) .inspector {
-  --inspector-card-bg: linear-gradient(180deg, #292d37, #21242c);
-  --inspector-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 12%), inset 0 -1px 0 rgb(0 0 0 / 25%), 0 0 0 1px rgb(255 255 255 / 10%),
-    0 8px 22px -10px rgb(0 0 0 / 55%);
 }
 
 @media (min-width: 901px) {
   :global([data-inspector-style='docked']) .inspector {
     margin: 0;
     border-radius: 0;
-    background:
-      var(--ni-ctx-glow, none),
-      var(--surface-card-tint, color-mix(in srgb, var(--text-primary) 4.5%, var(--surface-page)));
+    background: var(--ni-ctx-glow, none), var(--surface-inspector-docked);
     box-shadow: inset 1px 0 0 var(--border-subtle);
   }
 }

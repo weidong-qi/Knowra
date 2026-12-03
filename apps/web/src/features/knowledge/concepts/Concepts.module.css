@@ -5,6 +5,11 @@
   height: 100%;
   overflow: hidden;
 }
+@media (min-width: 768px) {
+  :global([data-inspector-style='float']) .stage:has([data-island-panel='desktop']) {
+    overflow: visible;
+  }
+}
 .tabs {
   display: flex;
   padding: var(--space-3) var(--space-5);

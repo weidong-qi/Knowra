@@ -30,6 +30,7 @@ import {
   TextField
 } from '../../components/ui';
 import { ResponsivePanel } from '../../components/ui/overlay/ResponsivePanel';
+import { useMediaQuery } from '../../shell/useCompactLayout';
 import { useTodoActions } from './TodoActions';
 import { TodoMenu } from './TodoRow';
 import { ReminderEditor, reminderLabel } from './ReminderEditor';
@@ -116,17 +117,7 @@ export function TodoDetailPanel({
   const [childDraft, setChildDraft] = useState('');
   const [creatingChild, setCreatingChild] = useState(false);
   const [expandedRow, setExpandedRow] = useState<ExpandableRowId | null>(null);
-  const [compact, setCompact] = useState(
-    () => window.matchMedia?.('(max-width: 900px), (any-pointer: coarse)').matches ?? false
-  );
-  useEffect(() => {
-    const query = window.matchMedia?.('(max-width: 900px), (any-pointer: coarse)');
-    if (!query) return;
-    const update = () => setCompact(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
+  const compact = useMediaQuery('(max-width: 900px), (any-pointer: coarse)', false);
   useEffect(() => {
     setExpandedRow(null);
     setChildDraft('');
@@ -152,7 +143,11 @@ export function TodoDetailPanel({
   const completedLabel = todo.completedAt ? formatShortIsoDate(todo.completedAt, today) : '';
 
   const panel = (
-    <aside className={styles.peek} aria-label={`待办详情：${todo.title}`}>
+    <aside
+      className={styles.peek}
+      data-island-panel={!compact ? 'wide' : undefined}
+      aria-label={`待办详情：${todo.title}`}
+    >
       <div className={styles.peekTop}>
         <header className={styles.peekHeader}>
           <Badge tone="neutral" hideDot>

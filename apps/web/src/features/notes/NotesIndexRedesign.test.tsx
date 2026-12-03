@@ -349,19 +349,15 @@ describe('笔记索引新版真实交互', () => {
     expect(screen.queryByRole('button', { name: '加载更多' })).not.toBeInTheDocument();
   });
 
-  it('列表快捷键：J/K 移动焦点，X 选择，Space 预览而不是打开', async () => {
+  it('普通字母不会跳到条目或选中文件，聚焦后仍可用空格预览', async () => {
     const { user, onOpenNote } = await setup();
-    const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-entry-item]'));
-    const focusables = rows.map(row => row.querySelector<HTMLElement>('button')!);
-    const noteIndex = rows.findIndex(row => row.dataset.kind === 'note');
-    expect(rows.length).toBeGreaterThan(1);
-    focusables[noteIndex].focus();
-    await user.keyboard('j');
-    expect(focusables[noteIndex + 1] ?? focusables[noteIndex]).toHaveFocus();
-    await user.keyboard('k');
-    expect(focusables[noteIndex]).toHaveFocus();
-    await user.keyboard('x');
-    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
+    const primary = document.querySelector<HTMLElement>('[data-kind="note"] [data-index-primary]')!;
+    await user.keyboard('jk');
+    expect(document.activeElement?.closest('[data-entry-item]')).toBeNull();
+    primary.focus();
+    await user.keyboard('jx');
+    expect(primary).toHaveFocus();
+    expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
     await user.keyboard(' ');
     expect(onOpenNote).not.toHaveBeenCalled();
     expect(screen.getByRole('complementary', { name: '笔记预览' })).toBeInTheDocument();

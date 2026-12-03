@@ -7,6 +7,33 @@
   background: var(--glow-panel, none), var(--ni-page);
   color: var(--ni-ink);
 }
+.primaryIsland {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--glow-panel, none), var(--ni-page);
+}
+@media (min-width: 901px) {
+  .panel:has([data-island-panel='wide']) {
+    flex-direction: row;
+  }
+  .panel[data-inspector-style='float']:has([data-island-panel='wide']) {
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+    gap: var(--island-gap, 4px);
+  }
+  .panel[data-inspector-style='float']:has([data-island-panel='wide']) > .primaryIsland {
+    border-radius: var(--stage-island-radius, var(--radius-panel));
+    box-shadow: var(--stage-island-shadow, var(--shadow-page));
+    clip-path: var(--stage-island-clip, none);
+  }
+}
 
 .header {
   flex: none;
@@ -103,13 +130,6 @@
 }
 
 /* 主-详流式分栏 */
-.wrap {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  position: relative;
-  overflow: hidden;
-}
 .content {
   flex: 1;
   min-width: 0;
@@ -1048,13 +1068,11 @@
   margin-bottom: 4px;
 }
 
-/* 右侧悬浮式详情面板（与文档检查器一致的丝缎微立体浮岛语言 + Mac 提醒事项分组圆角卡片） */
+/* 右侧全高浮岛详情面板（统一 --radius-panel 与共享浮岛令牌，并响应全局检查器样式切换） */
 .peek {
   --peek-pad: 14px;
-  --inspector-card-bg: linear-gradient(180deg, #fcfdfe, #f6f8fb);
-  --inspector-shadow:
-    inset 0 1.5px 0 #ffffff, inset 0 -1px 0 rgb(24 34 54 / 3%), 0 0 0 1px rgb(24 34 54 / 7.5%),
-    0 6px 20px -10px rgb(24 34 54 / 14%), 0 1px 2px rgb(24 34 54 / 4%);
+  --inspector-card-bg: var(--surface-inspector-float, linear-gradient(180deg, #fcfdfe, #f6f8fb));
+  --inspector-shadow: var(--shadow-inspector-float, var(--shadow-page));
   --inspector-line: linear-gradient(
     90deg,
     transparent,
@@ -1069,26 +1087,18 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  margin: var(--shell-gap, 8px) var(--shell-gap, 8px) var(--shell-gap, 8px) 0;
+  margin: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: var(--ni-ctx-glow, none), var(--inspector-card-bg);
   box-shadow: var(--inspector-shadow);
   animation: peekIn 200ms var(--motion-ease, ease) both;
-}
-:global([data-ni-mode='dark']) .peek {
-  --inspector-card-bg: linear-gradient(180deg, #292d37, #21242c);
-  --inspector-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 12%), inset 0 -1px 0 rgb(0 0 0 / 25%), 0 0 0 1px rgb(255 255 255 / 10%),
-    0 8px 22px -10px rgb(0 0 0 / 55%);
 }
 @media (min-width: 901px) {
   :global([data-inspector-style='docked']) .peek {
     margin: 0;
     border-radius: 0;
-    background:
-      var(--ni-ctx-glow, none),
-      var(--surface-card-tint, color-mix(in srgb, var(--text-primary) 4.5%, var(--surface-page)));
+    background: var(--ni-ctx-glow, none), var(--surface-inspector-docked);
     box-shadow: inset 1px 0 0 var(--border-subtle);
   }
 }

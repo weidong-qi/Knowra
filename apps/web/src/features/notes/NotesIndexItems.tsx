@@ -12,6 +12,7 @@ import {
 } from './notesIndexPresentation';
 import { IndexItemActions, RecycleNoteActions, openIndexItemMenu } from './IndexItemActions';
 import { useEntryDragDrop, useEntryDropTarget } from './EntryDragDrop';
+import type { FileIconStyle } from './notesIndexAppearanceModel';
 import { NotesIndexArt } from './NotesIndexArt';
 import { MathText } from '../../components/math/MathText';
 import { ItemTags, ItemStatus, ItemFavorite, itemTags, notePreview } from './NotesIndexItemMeta';
@@ -25,7 +26,6 @@ interface ItemDisplayProps {
 
 interface NotesTableProps extends ItemDisplayProps {
   items: IndexItem[];
-  selectedNoteId: string | null;
   onSelectFolder(id: string): void;
   onSelectNote(id: string): void;
   foldersById: Record<string, Folder>;
@@ -102,7 +102,6 @@ export function NotesTable(props: NotesTableProps) {
 
 function IndexTableRow({
   item,
-  selectedNoteId,
   onSelectFolder,
   onSelectNote,
   foldersById,
@@ -131,7 +130,7 @@ function IndexTableRow({
       data-entry-item
       data-entry-key={itemKey(item)}
       data-kind={item.kind}
-      data-selected={!isFolder && (selectedNoteId === id || selectedNoteIds.has(id)) ? true : undefined}
+      data-selected={!isFolder && selectedNoteIds.has(id) ? true : undefined}
       data-drop-active={folderDrop.isOver || undefined}
       data-dragging={(dragDrop?.dragging?.kind === item.kind && dragDrop.dragging.id === id) || undefined}
       onDragOver={folderDrop.onDragOver}
@@ -220,7 +219,6 @@ function IndexTableRow({
 export function IndexTile({
   item,
   notes,
-  selectedNoteId,
   onSelectFolder,
   onSelectNote,
   isRecycleView,
@@ -232,15 +230,16 @@ export function IndexTile({
   onToggleSelection,
   canWrite,
   onItemAction,
+  fileIconStyle,
   view = 'grid',
   tags = [],
   properties = DEFAULT_DISPLAY_PROPERTIES,
   iconSize = 'm'
 }: ItemDisplayProps & {
+  fileIconStyle?: FileIconStyle;
   view?: 'grid' | 'card';
   item: IndexItem;
   notes: Note[];
-  selectedNoteId: string | null;
   onSelectFolder(id: string): void;
   onSelectNote(id: string): void;
   isRecycleView: boolean;
@@ -267,6 +266,33 @@ export function IndexTile({
       className={styles.tileShell}
       data-entry-item
       data-entry-key={itemKey(item)}
+      onPointerMove={
+        view === 'grid' && !isFolder
+          ? event => {
+              if (
+                event.pointerType === 'touch' ||
+                event.buttons ||
+                window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+              )
+                return;
+              const tile = event.currentTarget;
+              const bounds = tile.querySelector('[data-art-kind]')?.getBoundingClientRect();
+              if (!bounds?.width || !bounds.height) return;
+              const offset = (position: number, start: number, size: number) =>
+                Math.max(-1, Math.min(1, ((position - start) * 2) / size - 1));
+              tile.style.setProperty('--paper-x', String(offset(event.clientX, bounds.left, bounds.width)));
+              tile.style.setProperty('--paper-y', String(offset(event.clientY, bounds.top, bounds.height)));
+            }
+          : undefined
+      }
+      onPointerLeave={
+        view === 'grid' && !isFolder
+          ? event => {
+              event.currentTarget.style.removeProperty('--paper-x');
+              event.currentTarget.style.removeProperty('--paper-y');
+            }
+          : undefined
+      }
       data-view={view}
       data-icon-size={iconSize}
       data-kind={item.kind}
@@ -307,7 +333,7 @@ export function IndexTile({
                 .join('，')
         }
         disabled={isRecycleView && !isFolder}
-        data-selected={!isFolder && (selectedNoteId === entity.id || selected) ? true : undefined}
+        data-selected={!isFolder && selected ? true : undefined}
         data-drop-active={folderDrop.isOver || undefined}
         data-dragging={(dragDrop?.dragging?.kind === item.kind && dragDrop.dragging.id === entity.id) || undefined}
         draggable={canWrite && !isRecycleView && !selectionMode}
@@ -324,6 +350,7 @@ export function IndexTile({
       >
         <span className={styles.tileArt}>
           <NotesIndexArt
+            fileIconStyle={fileIconStyle}
             item={item}
             tags={noteTags}
             cover={view === 'card' && !isFolder}

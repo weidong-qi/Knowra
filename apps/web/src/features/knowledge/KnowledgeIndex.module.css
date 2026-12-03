@@ -4,6 +4,33 @@
   background: var(--glow-panel, none), var(--ni-page);
   color: var(--ni-ink);
 }
+.primaryIsland {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--glow-panel, none), var(--ni-page);
+}
+@media (min-width: 768px) {
+  .panel:has([data-island-panel='desktop']) {
+    flex-direction: row;
+  }
+  .panel[data-inspector-style='float']:has([data-island-panel='desktop']) {
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+    gap: var(--island-gap, 4px);
+  }
+  .panel[data-inspector-style='float']:has([data-island-panel='desktop']) > .primaryIsland {
+    border-radius: var(--stage-island-radius, var(--radius-panel));
+    box-shadow: var(--stage-island-shadow, var(--shadow-page));
+    clip-path: var(--stage-island-clip, none);
+  }
+}
 
 /* 标题行工具 */
 .desktopTools {
@@ -161,7 +188,7 @@
   display: flex;
   flex-direction: column;
 }
-.indexWrap:has(> .inspector) .indexMain {
+.panel:has([data-island-panel='desktop']) .indexMain {
   overflow: hidden;
 }
 .listScroll {
