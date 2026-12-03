@@ -491,6 +491,10 @@
   --ni-folder-tone: #38bdf8;
 }
 
+.theme[data-ni-mode='light'][data-accent-color='azure'] {
+  --ni-btn-on-accent: #17181b;
+}
+
 .theme[data-accent-color='aura'] {
   --brand-base: #0088ff;
   --brand-base-dark: #5ab9ff;

@@ -1,6 +1,7 @@
 import { test } from './fixtures/syntheticTest';
 import { expect, type Locator } from '@playwright/test';
 import { applyTodoCommand, mergeTodoChanges, type Todo, type TodoCommand } from '@study-accelerator/web-core';
+import { syntheticPdf } from '../../../scripts/test-support/pdf-fixtures.mjs';
 import { createNote, mockEditorWorkspace } from './fixtures/editorWorkspace';
 
 async function selectedControlContrast(locator: Locator, thumb = false) {
@@ -25,6 +26,37 @@ async function selectedControlContrast(locator: Locator, thumb = false) {
   }, thumb);
 }
 
+test('浅色晴空蔚蓝下 PDF 标注筛选数字徽标保持可读', async ({ page }) => {
+  await mockEditorWorkspace(page, []);
+  const note = {
+    ...createNote('', true),
+    contentKind: 'pdf',
+    pdfSource: { attachmentId: 'azure-pdf', sha256: 'a'.repeat(64) }
+  };
+  await page.route(
+    url => url.pathname === '/api/knowledge/notes',
+    route => route.fulfill({ json: { data: [note] } })
+  );
+  await page.route('**/api/knowledge/notes/note-1', route => route.fulfill({ json: { data: note } }));
+  await page.route('**/api/storage/pdf-files/azure-pdf', route =>
+    route.fulfill({ contentType: 'application/pdf', body: syntheticPdf() })
+  );
+  await page.route('**/api/pdf/note-1/annotations', route => route.fulfill({ json: { data: [] } }));
+  await page.addInitScript(() =>
+    localStorage.setItem('knowra:notes-index-appearance:v1', JSON.stringify({ mode: 'light', accentColor: 'azure' }))
+  );
+  await page.goto('/#/materials/notes/note-1');
+  const marks = page.getByRole('button', { name: '标注', exact: true });
+  if ((await marks.getAttribute('aria-pressed')) !== 'true') await marks.click();
+  await page.getByRole('button', { name: '筛选标注', exact: true }).click();
+  await page.getByRole('button', { name: '有批注', exact: true }).click();
+  await page.keyboard.press('Escape');
+  const badge = page.getByRole('button', { name: '筛选标注，已启用 1 项' }).getByText('1', { exact: true });
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveCSS('background-color', 'rgb(14, 165, 233)');
+  await expect.poll(() => selectedControlContrast(badge)).toBeGreaterThanOrEqual(4.5);
+});
+
 test('手机可直接选择最后一个强调色，深色模式下开关圆点清晰可见', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockEditorWorkspace(page, []);
@@ -47,12 +79,19 @@ test('手机可直接选择最后一个强调色，深色模式下开关圆点�
   await expect.poll(() => selectedControlContrast(thumb, true)).toBeGreaterThanOrEqual(3);
 });
 
-for (const mode of ['light', 'dark'] as const) {
-  test(`${mode} 强调底色上的标签勾选保持可见`, async ({ page }) => {
+for (const [mode, accentColor] of [
+  ['light', 'ink'],
+  ['dark', 'ink'],
+  ['light', 'azure']
+] as const) {
+  test(`${mode} ${accentColor} 强调底色上的标签勾选保持可见`, async ({ page }) => {
     await mockEditorWorkspace(page, []);
-    await page.addInitScript(value => {
-      localStorage.setItem('knowra:notes-index-appearance:v1', JSON.stringify({ mode: value }));
-    }, mode);
+    await page.addInitScript(
+      value => {
+        localStorage.setItem('knowra:notes-index-appearance:v1', JSON.stringify(value));
+      },
+      { mode, accentColor }
+    );
     await page.goto('/#/materials');
     await page.getByRole('button', { name: '筛选', exact: true }).click();
     await page.getByRole('menu', { name: '筛选维度' }).getByRole('menuitem', { name: /^标签/ }).click();
@@ -63,7 +102,9 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(box.locator('svg')).toBeVisible();
     await expect.poll(() => selectedControlContrast(box)).toBeGreaterThanOrEqual(3);
   });
+}
 
+for (const mode of ['light', 'dark'] as const) {
   test(`${mode} 强调底色上的显示开关圆点保持可见`, async ({ page }) => {
     await mockEditorWorkspace(page, []);
     await page.addInitScript(value => {
