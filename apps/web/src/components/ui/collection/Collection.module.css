@@ -67,6 +67,50 @@
   background: var(--surface-hover);
   border-radius: 999px;
 }
+/* 检查器页签保持同字号，数量作为随文标记。 */
+.inspectorList {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+}
+.inspectorList .tab {
+  justify-content: center;
+  min-width: 0;
+  gap: 4px;
+  height: 30px;
+  padding-inline: 2px;
+  font: 450 12px/1 var(--font-ui);
+  white-space: nowrap;
+}
+.inspectorList .tab[data-selected] {
+  font-weight: 600;
+  background: transparent;
+  box-shadow: none;
+}
+.inspectorList .tab[data-focus-visible] {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+.inspectorList .tabBadge {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.inspectorList .tab[data-selected]::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
 .tabPanel {
   padding: 14px 0 4px;
   outline: 0;

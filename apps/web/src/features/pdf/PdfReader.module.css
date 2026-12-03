@@ -265,10 +265,6 @@
 .panelTabs > [role='tablist'] {
   margin: 8px 44px 10px 10px;
 }
-.panelTabs [role='tab'] {
-  flex: 1 1 0;
-  min-width: 0;
-}
 .panelTabs > :global(.react-aria-TabPanels) {
   display: flex;
   flex-direction: column;

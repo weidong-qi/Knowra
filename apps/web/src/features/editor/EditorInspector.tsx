@@ -78,7 +78,7 @@ export function EditorInspector(props: EditorInspectorProps) {
         </IconButton>
       </header>
       <Tabs
-        appearance="segmented"
+        appearance="inspector"
         className={styles.tabs}
         aria-label="检查器视图"
         items={inspectorTabs}

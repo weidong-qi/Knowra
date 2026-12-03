@@ -11,7 +11,7 @@ export interface CheckboxProps extends Omit<RACheckboxProps, 'className' | 'chil
   children?: ReactNode;
   className?: string;
   indeterminateIcon?: ReactNode;
-  variant?: 'default' | 'row';
+  variant?: 'default' | 'row' | 'flat';
   size?: 'default' | 'compact';
 }
 
@@ -29,7 +29,7 @@ export function CheckboxIndicator({
 }) {
   return (
     <span
-      className={cx(styles.box, variant === 'row' && styles.rowIndicator)}
+      className={cx(styles.box, variant === 'row' && styles.rowIndicator, variant === 'flat' && styles.flatIndicator)}
       data-selected={isSelected || undefined}
       data-indeterminate={isIndeterminate || undefined}
       data-disabled={isDisabled || undefined}

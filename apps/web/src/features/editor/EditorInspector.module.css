@@ -94,11 +94,6 @@
 .tabs > [role='tablist'] {
   margin: 4px 12px 10px;
 }
-.tabs [role='tab'] {
-  flex: 1 1 0;
-  min-width: 0;
-  padding-inline: 4px;
-}
 .tabs > :global(.react-aria-TabPanels) {
   min-height: 0;
   flex: 1;

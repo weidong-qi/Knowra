@@ -309,6 +309,7 @@ export function IndexTile({
       {!isFolder && canWrite && !isRecycleView ? (
         <span className={styles.tileSelection}>
           <Checkbox
+            variant="flat"
             aria-label={`选择${item.note.title || '未命名笔记'}`}
             isSelected={selected}
             onChange={next => onToggleSelection(item.note.id, next)}

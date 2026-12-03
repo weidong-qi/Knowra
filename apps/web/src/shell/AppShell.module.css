@@ -1,6 +1,8 @@
 /* V5：全局外壳，上下文侧栏与内容区连成一张面板，各自独立滚动。 */
 .shell {
   --shell-content-row: 2;
+  position: relative;
+  isolation: isolate;
   /* 外壳主面板（上下文侧栏 + 内容区）复用大容器面板圆角（12px）。 */
   --shell-panel-radius: var(--radius-panel);
   width: 100%;
@@ -9,7 +11,7 @@
   display: grid;
   grid-template-columns: var(--rail-size) minmax(0, 1fr);
   grid-template-rows: var(--topbar-size) minmax(0, 1fr);
-  background: var(--surface-chrome-glow), var(--surface-chrome);
+  background: var(--surface-chrome);
   padding-bottom: var(--shell-gap);
 }
 .shellWithSidebar {
@@ -23,7 +25,7 @@
   grid-row: 1;
   min-width: 0;
   display: flex;
-  background: var(--shell-topbar-color, transparent);
+  background: var(--shell-topbar-color, var(--surface-chrome));
 }
 .desktopShell .desktopTitlebar {
   padding-left: max(var(--window-controls-clearance), env(titlebar-area-x, 0px));
@@ -201,6 +203,18 @@
   background: var(--shell-rail-color, transparent);
 }
 
+/* 右下角的细高光沿外壳底边和右边淡出。 */
+.shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --rim-corner: color-mix(in srgb, var(--ni-ctx-hl, var(--border-subtle)) 56%, transparent);
+  background:
+    linear-gradient(to right, transparent 60%, var(--rim-corner)) bottom / 100% 1px no-repeat,
+    linear-gradient(to bottom, transparent 60%, var(--rim-corner)) right / 1px 100% no-repeat;
+}
+
 /* 外壳表面共用中性墨色与悬停层级；侧栏内容自带主题类，所以对其子元素再声明一次。 */
 .shell > .desktopTitlebar,
 .shell > nav,
@@ -262,7 +276,6 @@
     right: 0;
     height: var(--topbar-size);
     z-index: 40;
-    background: var(--shell-topbar-color, var(--surface-chrome));
     border-bottom: 1px solid var(--border-subtle);
     box-shadow: var(--shadow-panel-contact);
     transform: translateY(calc(-100% - 8px));

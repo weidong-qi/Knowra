@@ -280,6 +280,9 @@
     border-color var(--motion-fast) var(--motion-ease),
     box-shadow var(--motion-fast) var(--motion-ease);
 }
+.flatIndicator {
+  box-shadow: none;
+}
 .checkboxCompact {
   gap: 0;
 }

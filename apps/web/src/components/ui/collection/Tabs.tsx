@@ -26,7 +26,7 @@ export interface TabsItem {
 
 export interface TabsProps extends Omit<RATabsProps, 'className' | 'children'> {
   items: TabsItem[];
-  appearance?: 'default' | 'segmented';
+  appearance?: 'default' | 'segmented' | 'inspector';
   className?: string;
   /** 渲染每个 Tab 的内容；用于自定 badge / icon。 */
   renderTab?: (item: TabsItem) => ReactNode;
@@ -43,7 +43,7 @@ export const Tabs = forwardRef<HTMLDivElement, TabsProps>(function Tabs(
   const tabClass = segmented ? segmentedStyles.segment : styles.tab;
   return (
     <RATabs ref={ref} className={cx(styles.tabs, className)} {...rest}>
-      <RATabList className={listClass} aria-label={ariaLabel}>
+      <RATabList className={cx(listClass, appearance === 'inspector' && styles.inspectorList)} aria-label={ariaLabel}>
         {items.map(item => (
           <RATab key={item.id} id={item.id} isDisabled={item.isDisabled} className={tabClass}>
             {renderTab ? (

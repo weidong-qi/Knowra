@@ -273,11 +273,12 @@ function AppContent() {
     isTodos ||
     (isKnowledgeWorkspace && knowledgeSidebarOpen);
 
+  const appearance = notesIndexAppearanceProps(indexAppearance);
   return (
     <EntryDragDropProvider>
-      <ScopedAppearanceProvider value={notesIndexAppearanceProps(indexAppearance)}>
+      <ScopedAppearanceProvider value={appearance}>
         <AppShell
-          appearance={notesIndexAppearanceProps(indexAppearance)}
+          appearance={appearance}
           toolbarAccessories={<NotesIndexAppearanceControls />}
           navigationKey={location.pathname}
           activeDomain={activeDomain}

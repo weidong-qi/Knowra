@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    知境 · 外壳磨砂预览</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #17181b;
+      background: #f1f2f5;
+      font:
+        14px/1.5 Inter,
+        -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 3px solid #3d4047;
+      outline-offset: 2px;
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: auto;
+      padding: clamp(20px, 5vw, 72px);
+    }
+    .brand {
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      color: #6f737c;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 14px 0 24px;
+    }
+    h1 {
+      font-size: clamp(26px, 3.6vw, 43px);
+      letter-spacing: -0.055em;
+      line-height: 1.18;
+      margin: 0;
+    }
+    fieldset {
+      margin: 0;
+      padding: 4px;
+      display: flex;
+      border: 1px solid #d3d5da;
+      background: #eceef1;
+      border-radius: 12px;
+      gap: 3px;
+    }
+    fieldset label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      cursor: pointer;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    fieldset label:has(:checked) {
+      background: white;
+      box-shadow: 0 1px 4px #181a2024;
+      font-weight: 650;
+    }
+    fieldset label:focus-within {
+      outline: 2px solid #3d4047;
+    }
+    fieldset input,
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .window {
+      --blur: 24px;
+      --wash: rgb(255 255 255 / 54%);
+      --edge: rgb(255 255 255 / 74%);
+      --lift: 0 2px 6px rgb(35 28 22 / 8%);
+      --ink: #17181b;
+      --selected: rgb(255 255 255 / 90%);
+      --accent: #ff702b;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border-radius: 16px;
+      border: 1px solid #181a2025;
+      box-shadow: 0 25px 60px -36px #181a2033;
+      display: grid;
+      grid-template: 52px minmax(400px, auto) / 78px minmax(0, 1fr);
+      background: #f1f2f5;
+    }
+    .window {
+      background:
+        radial-gradient(ellipse 32% 80% at 0 0, rgba(255, 150, 75, 0.24), transparent 87%),
+        radial-gradient(ellipse 26% 54% at 96% 100%, rgba(255, 150, 75, 0.09), transparent), #e8ebf0;
+    }
+    .window[data-mode='ice'] {
+      --wash: rgb(255 255 255 / 28%);
+      --edge: rgb(255 255 255 / 96%);
+      --blur: 16px;
+      --lift: inset 0 1px 0 white, 0 4px 12px rgb(45 38 34 / 12%);
+    }
+    .glass {
+      background: var(--wash);
+      color: var(--ink);
+      -webkit-backdrop-filter: blur(var(--blur));
+      backdrop-filter: blur(var(--blur));
+      box-shadow: inset 0 1px var(--edge);
+    }
+    .bar {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--edge);
+      overflow: hidden;
+    }
+    .lights {
+      display: flex;
+      gap: 5px;
+      margin-right: 12px;
+    }
+    .lights i {
+      width: 10px;
+      height: 10px;
+      border-radius: 100%;
+      background: #e38978;
+    }
+    .lights i:nth-child(2) {
+      background: #e2bc6a;
+    }
+    .lights i:nth-child(3) {
+      background: #83b78a;
+    }
+    .tab,
+    .tool {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      border: 0;
+      background: transparent;
+      border-radius: 7px;
+    }
+    .tab {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    .tab {
+      border-radius: 999px;
+      min-height: 34px;
+      font-size: 14px;
+    }
+    .tab:hover {
+      background: rgb(255 255 255 / 45%);
+    }
+    .tab[aria-pressed='true'],
+    .rail .tool[title='资料'] {
+      background: var(--selected);
+      box-shadow: var(--lift);
+      color: var(--ink);
+    }
+    .tab[aria-pressed='true']::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .window[data-mode='ice'] :is(.tab[aria-pressed='true'], .tool[title='资料']) {
+      color: var(--accent);
+    }
+    .rail .tool {
+      border-radius: 10px;
+      color: #64656a;
+    }
+    .search {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: auto;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgb(25 28 34 / 5%);
+      color: #50525a;
+    }
+    .search input {
+      width: 5em;
+      background: transparent;
+      border: 0;
+      font: inherit;
+      color: inherit;
+    }
+    .icon {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0;
+      gap: 5px;
+      margin: 0 8px 8px;
+      border: 1px solid var(--edge);
+      border-radius: 15px;
+    }
+    .tool {
+      width: 36px;
+      height: 36px;
+    }
+    .bottom {
+      margin-top: auto;
+    }
+    .page {
+      margin: 0 8px 8px 0;
+      border-radius: 15px;
+      border: 1px solid #eaeaec;
+      background: #fefefe;
+      padding: clamp(18px, 4vw, 54px);
+      overflow: auto;
+    }
+    .crumb,
+    .date,
+    small,
+    time {
+      font-size: 12px;
+      color: #6f737c;
+    }
+    .page h2 {
+      font-size: 28px;
+      letter-spacing: -0.04em;
+      margin: 20px 0;
+    }
+    .date {
+      border-bottom: 1px solid #dedfe2;
+      padding-bottom: 9px;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 14px 0;
+      border-bottom: 1px solid #e9eaec;
+    }
+    li small {
+      display: block;
+      margin-top: 3px;
+    }
+    time {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    .file {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 40px;
+      background: #f1f2f5;
+      color: #6f737c;
+      border-radius: 7px;
+    }
+    .caption {
+      color: #6f737c;
+      margin: 15px 2px;
+    }
+    .article {
+      max-width: 46em;
+      line-height: 1.85;
+    }
+    .article h3 {
+      margin-top: 28px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 760px) {
+      .window {
+        grid-template-columns: 60px minmax(0, 1fr);
+      }
+      .search {
+        display: none;
+      }
+      .wrap {
+        padding: 20px 12px;
+      }
+      .bar {
+        padding-inline: 9px;
+      }
+      .lights {
+        margin-right: 4px;
+      }
+      .tab {
+        padding-inline: 8px;
+      }
+      .page {
+        padding: 18px;
+      }
+      .head {
+        align-items: flex-start;
+      }
+      .tool {
+        width: 33px;
+      }
+      .brand {
+        font-size: 12px;
+      }
+    }
+    @media (max-width: 400px) {
+      .lights {
+        display: none;
+      }
+      fieldset label {
+        padding: 7px 9px;
+      }
+    }
+  </style>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <symbol id="i-search" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7.5" />
+          <path d="m21 21-4.3-4.3" />
+        </symbol>
+        <symbol id="i-file" viewBox="0 0 24 24">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+        </symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24">
+          <path d="m12 2 10 5-10 5L2 7z" />
+          <path d="m2 12 10 5 10-5M2 17l10 5 10-5" />
+        </symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24">
+          <path d="M12 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" />
+          <path d="m16 3 5 5-9 9-5 1 1-5z" />
+        </symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="M12 6v6l4 2" />
+        </symbol>
+        <symbol id="i-star" viewBox="0 0 24 24">
+          <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.8 5.8 21.1 7 14.2 2 9.3l6.9-1z" />
+        </symbol>
+        <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z" /></symbol>
+      </defs>
+    </svg>
+    <main class="wrap">
+      <div class="brand">知境 · Knowra</div>
+      <div class="head">
+        <h1>导航栏与标签栏</h1>
+        <fieldset>
+          <legend class="sr">磨砂材质</legend>
+          <label><input type="radio" name="mode" value="acrylic" checked />G1 · 柔雾亚克力</label
+          ><label><input type="radio" name="mode" value="ice" />G2 · 晶莹冰透</label>
+        </fieldset>
+      </div>
+      <section class="window" data-mode="acrylic" aria-label="知境桌面预览">
+        <header class="bar glass">
+          <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span
+          ><button class="tab" aria-controls="index" aria-pressed="true">全部笔记</button
+          ><button class="tab" aria-controls="note" aria-pressed="false">实验记录</button>
+          <label class="search"
+            ><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg
+            ><input type="search" aria-label="搜索笔记" placeholder="搜索…"
+          /></label>
+        </header>
+        <aside class="rail glass" aria-label="模块导航">
+          <span class="tool" title="搜索" aria-label="搜索"
+            ><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg></span
+          ><span class="tool" title="资料" aria-label="资料"
+            ><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span
+          ><span class="tool" title="知识" aria-label="知识"
+            ><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span
+          ><span class="tool" title="试题" aria-label="试题"
+            ><svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg></span
+          ><span class="tool" title="任务" aria-label="任务"
+            ><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span
+          ><span class="tool" title="待办" aria-label="待办"
+            ><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg></span
+          ><span class="tool bottom" title="AI 助手"
+            ><svg class="icon" aria-hidden="true"><use href="#i-zap"></use></svg
+          ></span>
+        </aside>
+
+        <section class="page">
+          <section id="index">
+            <div class="crumb">资料 ／ 笔记</div>
+            <h2>全部笔记</h2>
+            <div class="date">今天 · 4 篇</div>
+            <ul>
+              <li>
+                <span class="file"
+                  ><svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg
+                ></span>
+                <div><strong>实验记录 · 第三轮对照</strong><small>研究笔记 / 数据增强</small></div>
+                <time>16:42</time>
+              </li>
+              <li>
+                <span class="file"
+                  ><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg
+                ></span>
+                <div><strong>Mixup 原论文</strong><small>文献阅读 / 训练方法</small></div>
+                <time>15:30</time>
+              </li>
+              <li>
+                <span class="file"
+                  ><svg class="icon" aria-hidden="true"><use href="#i-edit"></use></svg
+                ></span>
+                <div><strong>本周研究小结</strong><small>研究笔记 / 周记</small></div>
+                <time>14:18</time>
+              </li>
+              <li>
+                <span class="file"
+                  ><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg
+                ></span>
+                <div><strong>数据增强综述</strong><small>文献阅读 / 综述</small></div>
+                <time>11:06</time>
+              </li>
+            </ul>
+            <p id="empty" hidden>没有匹配的笔记</p>
+          </section>
+          <section id="note" hidden class="article">
+            <div class="crumb">资料 ／ 研究笔记</div>
+            <h2>实验记录 · 第三轮对照</h2>
+            <small>今天 16:42 更新</small>
+            <h3>实验目的</h3>
+            <p>比较不同数据增强策略对分类结果的影响。本轮保持训练步数、模型和随机种子一致。</p>
+            <h3>观察记录</h3>
+            <p>按训练阶段整理损失曲线，并记录验证集上预测变化较大的样本。</p>
+          </section>
+        </section>
+      </section>
+      <p class="caption" role="status">柔雾亚克力 · 24 px 模糊，暖光轻透，选中标签呈柔白胶囊。</p>
+    </main>
+    <script>
+      const frame = document.querySelector('.window');
+      const details = {
+        acrylic: '柔雾亚克力 · 24 px 模糊，暖光轻透，选中标签呈柔白胶囊。',
+        ice: '晶莹冰透 · 更通透的表面、1 px 白色高光边和微微浮起的选中项。'
+      };
+      document.querySelector('fieldset').addEventListener('change', event => {
+        frame.dataset.mode = event.target.value;
+        document.querySelector('.caption').textContent = details[event.target.value];
+      });
+      const search = document.querySelector('input[type="search"]');
+      search.addEventListener('input', () => {
+        document.querySelector('[aria-controls="index"]').click();
+        const rows = [...document.querySelectorAll('#index li')];
+        for (const row of rows) row.hidden = !row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+        document.getElementById('empty').hidden = rows.some(row => !row.hidden);
+      });
+      for (const tab of document.querySelectorAll('.tab')) {
+        tab.addEventListener('click', () => {
+          for (const item of document.querySelectorAll('.tab')) {
+            const active = item === tab;
+            item.setAttribute('aria-pressed', String(active));
+            document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

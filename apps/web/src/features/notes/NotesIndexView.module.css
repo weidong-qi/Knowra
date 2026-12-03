@@ -51,7 +51,6 @@
   font: 500 13px/1.5 var(--font-ui);
 }
 .indexTrail [aria-current='page'] {
-  font-size: 14px;
   font-weight: 600;
 }
 .pathCount {

@@ -59,7 +59,7 @@ export function PdfSidePanel({
         <CloseIcon size={18} />
       </IconButton>
       <Tabs
-        appearance="segmented"
+        appearance="inspector"
         className={styles.panelTabs}
         aria-label="检查器视图"
         items={tabs}
