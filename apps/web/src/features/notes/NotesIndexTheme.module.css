@@ -547,7 +547,6 @@
     [data-accent-color='amber']
   ) {
   --text-on-action-satin: #f8fafc;
-  --ni-btn-on-accent: #fff;
 }
 
 /* 经典平面：切换回早先的页面底色与 1px 轻描边贴边短投影。 */

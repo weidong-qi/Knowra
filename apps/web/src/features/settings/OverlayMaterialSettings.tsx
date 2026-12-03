@@ -277,7 +277,7 @@ export function OverlayMaterialSettings() {
             <p>切换全局强调色，浅色与深色模式自动适配，切换后即时保存。</p>
           </div>
           <div className={`${styles.settingControl} ${styles.materialControl}`}>
-            <SegmentedControl aria-label="强调色">
+            <SegmentedControl aria-label="强调色" className={styles.accentChoices}>
               {ACCENT_COLORS.map(color => (
                 <SegmentedButton
                   key={color}

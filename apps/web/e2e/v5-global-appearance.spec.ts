@@ -25,6 +25,28 @@ async function selectedControlContrast(locator: Locator, thumb = false) {
   }, thumb);
 }
 
+test('手机可直接选择最后一个强调色，深色模式下开关圆点清晰可见', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockEditorWorkspace(page, []);
+  await page.addInitScript(() =>
+    localStorage.setItem('knowra:notes-index-appearance:v1', JSON.stringify({ mode: 'dark' }))
+  );
+  await page.goto('/#/settings');
+  await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
+  const amber = page.getByRole('button', { name: '琥珀金橙' });
+  const bounds = await amber.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  await amber.click();
+  await expect(amber).toHaveAttribute('aria-pressed', 'true');
+  const toggle = page.getByRole('switch', { name: '独立间距' });
+  const label = toggle.locator('xpath=ancestor::label');
+  if (!(await toggle.isChecked())) await label.click();
+  await expect(toggle).toBeChecked();
+  const thumb = label.locator('[class*="switchThumb"]');
+  await expect.poll(() => selectedControlContrast(thumb, true)).toBeGreaterThanOrEqual(3);
+});
+
 for (const mode of ['light', 'dark'] as const) {
   test(`${mode} 强调底色上的标签勾选保持可见`, async ({ page }) => {
     await mockEditorWorkspace(page, []);

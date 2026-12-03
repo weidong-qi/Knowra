@@ -169,7 +169,7 @@ describe('编辑页面组合边界', () => {
     expect(screen.getByLabelText('合成正文')).toHaveValue('第二篇正文');
   });
 
-  it('桌面 portal 仅承载 tabs，纸张滚动层级不增加容器且正文不重挂', async () => {
+  it('桌面 portal 仅承载 tabs，切换标题栏时主工作区保留滚动节点和正文', async () => {
     const props = makeProps();
     const host = document.createElement('div');
     document.body.append(host);
@@ -183,9 +183,10 @@ describe('编辑页面组合边界', () => {
     const paper = view.container.querySelector('[data-pdf-document]')!;
     const root = screen.getByRole('region', { name: '笔记编辑页面骨架' });
     expect(paper.parentElement).toBe(stage);
-    expect(stage.parentElement?.parentElement).toBe(root);
+    const mainIsland = stage.closest('[data-editor-workspace]')!.parentElement;
+    expect(mainIsland?.parentElement).toBe(root);
     expect(paper.querySelector('h1')).toHaveAttribute('id', 'note-editor-title');
-    expect(screen.getByRole('group', { name: '笔记导航与检查器' }).parentElement).toBe(root);
+    expect(screen.getByRole('group', { name: '笔记导航与检查器' }).parentElement).toBe(mainIsland);
     view.rerender(
       <DesktopTitlebarContext.Provider value={{ enabled: true, host }}>
         <NoteEditorView {...props} />
