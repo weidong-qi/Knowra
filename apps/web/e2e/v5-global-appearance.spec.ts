@@ -33,12 +33,12 @@ test('手机可直接选择最后一个强调色，深色模式下开关圆点�
   );
   await page.goto('/#/settings');
   await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
-  const amber = page.getByRole('button', { name: '琥珀金橙' });
-  const bounds = await amber.boundingBox();
+  const nebula = page.getByRole('button', { name: '星云蓝紫' });
+  const bounds = await nebula.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
-  await amber.click();
-  await expect(amber).toHaveAttribute('aria-pressed', 'true');
+  await nebula.click();
+  await expect(nebula).toHaveAttribute('aria-pressed', 'true');
   const toggle = page.getByRole('switch', { name: '独立间距' });
   const label = toggle.locator('xpath=ancestor::label');
   if (!(await toggle.isChecked())) await label.click();
@@ -803,28 +803,9 @@ test('短视口内可透过提醒间隙点击、滚动提醒并使用限时撤�
 });
 
 test('工作台全高三岛与贴边分栏在笔记预览、编辑检查器与知识库检查器间保持一致', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await mockEditorWorkspace(page, [
-    createNote('note-1', { title: '三岛验收笔记', rawMarkdown: '# 标题\n\n正文内容', summary: '三岛摘要' })
-  ]);
-  await page.route('**/api/knowledge/items*', route =>
-    route.fulfill({
-      json: {
-        data: [
-          {
-            id: 'item-1',
-            spaceId: 'space-1',
-            title: '三岛知识点',
-            statement: '用于验证知识库全高三岛',
-            knowledgeType: 'concept',
-            reviewStatus: 'confirmed',
-            updatedAt: '2026-10-11T08:00:00.000Z'
-          }
-        ]
-      }
-    })
-  );
-  await page.route('**/api/knowledge/concepts*', route => route.fulfill({ json: { data: [] } }));
+  await mockEditorWorkspace(page, []);
 
   await page.goto('/#/settings');
   await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
@@ -834,7 +815,7 @@ test('工作台全高三岛与贴边分栏在笔记预览、编辑检查器与�
   // 笔记索引：左侧目录岛、中间索引岛与右侧全高预览岛之间均有外栏间隙，舞台外壳透明。
   await page.goto('/#/materials');
   const stage = page.locator('#feature-stage');
-  await page.getByRole('button', { name: '预览', exact: true }).click();
+  await page.getByRole('button', { name: '预览栏', exact: true }).click();
   const preview = page.getByRole('complementary', { name: '笔记预览' });
   await expect(preview).toBeVisible();
   await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -853,7 +834,8 @@ test('工作台全高三岛与贴边分栏在笔记预览、编辑检查器与�
 
   // 笔记编辑：打开检查器后同样形成全高三岛。
   await page.goto('/#/materials/notes/note-1');
-  await page.getByRole('button', { name: '检查器', exact: true }).click();
+  const editorToggle = page.getByRole('button', { name: '切换文档检查器', exact: true });
+  if ((await editorToggle.getAttribute('aria-pressed')) !== 'true') await editorToggle.click();
   const editorInspector = page.getByRole('complementary', { name: '文档检查器' });
   await expect(editorInspector).toBeVisible();
   await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -861,6 +843,7 @@ test('工作台全高三岛与贴边分栏在笔记预览、编辑检查器与�
 
   // 知识库：检查器随「贴边分栏」切换为 0px 圆角贴边分隔。
   await page.goto('/#/knowledge');
+  await page.getByRole('button', { name: '详情栏', exact: true }).click();
   const knowledgeInspector = page.getByRole('complementary', { name: '知识检查器' });
   await expect(knowledgeInspector).toBeVisible();
   await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

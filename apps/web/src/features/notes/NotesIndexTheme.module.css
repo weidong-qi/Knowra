@@ -511,28 +511,6 @@
   --ni-folder-front-end: #2678ff;
 }
 
-.theme[data-accent-color='sunlit'] {
-  --brand-base: #ff7a18;
-  --brand-base-dark: #ffa24d;
-  --ni-folder-tone: #ff8f2b;
-}
-
-.theme[data-accent-color='apricot'] {
-  --brand-base: #ff6b2c;
-  --brand-base-dark: #ff9a62;
-  --ni-folder-tone: #ff7a3d;
-  --ni-folder-back-start: #ff5e3a;
-  --ni-folder-back-end: #ffaa4c;
-  --ni-folder-front-start: #ffc685;
-  --ni-folder-front-end: #ff7b3d;
-}
-
-.theme[data-accent-color='amber'] {
-  --brand-base: #f59e0b;
-  --brand-base-dark: #fbbf24;
-  --ni-folder-tone: #fb9e14;
-}
-
 .theme[data-ni-mode='dark']:is(
     [data-accent-color='cobalt'],
     [data-accent-color='tangerine'],
@@ -541,10 +519,7 @@
     [data-accent-color='raspberry'],
     [data-accent-color='azure'],
     [data-accent-color='aura'],
-    [data-accent-color='nebula'],
-    [data-accent-color='sunlit'],
-    [data-accent-color='apricot'],
-    [data-accent-color='amber']
+    [data-accent-color='nebula']
   ) {
   --text-on-action-satin: #f8fafc;
 }

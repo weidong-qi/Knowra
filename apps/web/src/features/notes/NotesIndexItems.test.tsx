@@ -169,13 +169,20 @@ describe('Notes index item views', () => {
         <NotesIndexArt item={item} noteCount={1} />
       </>
     );
-    const gradients = [...container.querySelectorAll('linearGradient')];
-    expect(gradients).toHaveLength(2);
-    expect(gradients[0].id).not.toBe(gradients[1].id);
-    gradients.forEach(gradient => {
-      expect(gradient.querySelectorAll('stop')).toHaveLength(2);
-      expect(container.querySelector(`[fill="url(#${gradient.id})"]`)).not.toBeNull();
-    });
+    const ids = new Set<string>();
+    const folders = container.querySelectorAll('[data-art-kind="folder"]');
+    expect(folders).toHaveLength(2);
+    for (const folder of folders) {
+      const gradients = folder.querySelectorAll('linearGradient');
+      expect(gradients).toHaveLength(2);
+      for (const gradient of gradients) {
+        expect(gradient.id).toBeTruthy();
+        expect(ids.has(gradient.id)).toBe(false);
+        ids.add(gradient.id);
+        expect(gradient.querySelectorAll('stop')).toHaveLength(2);
+        expect(folder.querySelector(`[fill="url(#${gradient.id})"]`)).not.toBeNull();
+      }
+    }
     expect(container.querySelectorAll('[data-folder-paper]')).toHaveLength(2);
     rerender(
       <>

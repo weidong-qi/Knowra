@@ -36,10 +36,7 @@ export const ACCENT_COLORS = [
   'raspberry',
   'azure',
   'aura',
-  'nebula',
-  'sunlit',
-  'apricot',
-  'amber'
+  'nebula'
 ] as const;
 export type AccentColor = (typeof ACCENT_COLORS)[number];
 

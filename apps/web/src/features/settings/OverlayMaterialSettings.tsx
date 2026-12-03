@@ -38,10 +38,7 @@ const ACCENT_COLOR_LABELS: Record<AccentColor, string> = {
   raspberry: '树莓洋红',
   azure: '晴空蔚蓝',
   aura: '日晕蓝红',
-  nebula: '星云蓝紫',
-  sunlit: '日光蜜橘',
-  apricot: '落日杏橙',
-  amber: '琥珀金橙'
+  nebula: '星云蓝紫'
 };
 const DIALOG_STYLE_LABELS: Record<DialogStyle, string> = { float: '浮起卡片', tray: '内嵌托盘' };
 const INSPECTOR_STYLE_LABELS: Record<InspectorStyle, string> = { float: '浮岛卡片', docked: '贴边分栏' };
