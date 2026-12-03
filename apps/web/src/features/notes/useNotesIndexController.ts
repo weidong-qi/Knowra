@@ -168,16 +168,11 @@ export function useNotesIndexController(onOpenNote?: (id: string) => void) {
     });
   }
   const { handleEntryKeys, swallowEntrySpace } = useNotesIndexKeyboard({
-    contentRef,
     peekKey,
     peekOpen,
     setPeekOpen,
     setPeekKey,
     allItems,
-    canWrite,
-    isRecycleView,
-    selectedNoteIds,
-    toggleNoteSelection,
     selectFolder,
     openNote
   });

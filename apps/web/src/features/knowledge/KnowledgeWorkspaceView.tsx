@@ -595,261 +595,265 @@ export function KnowledgeWorkspaceView(props: KnowledgeWorkspaceViewProps) {
         className={`${theme.className} ${indexStyles.panel}`}
         onKeyDown={focusSearchKey}
       >
-        <LibraryIndexHeader
-          title="知识库"
-          titleId="knowledge-title"
-          count={visible.length}
-          icon={<KnowledgeIcon size={17} />}
-          breadcrumb={
-            <PathTrail
-              path={[
-                { id: 'home', label: '主页', onNavigate: () => navigate('/') },
-                { id: 'knowledge', label: '知识库', current: true }
-              ]}
-              variant="top"
+        <div className={indexStyles.primaryIsland}>
+          <LibraryIndexHeader
+            title="知识库"
+            titleId="knowledge-title"
+            count={visible.length}
+            icon={<KnowledgeIcon size={17} />}
+            breadcrumb={
+              <PathTrail
+                path={[
+                  { id: 'home', label: '主页', onNavigate: () => navigate('/') },
+                  { id: 'knowledge', label: '知识库', current: true }
+                ]}
+                variant="top"
+              />
+            }
+          >
+            <KnowledgeIndexTools
+              compact={compact}
+              query={query}
+              onQueryChange={setQuery}
+              searchRef={searchRef}
+              status={status}
+              onStatusChange={setStatus}
+              counts={filterCounts}
+              display={display}
+              canWrite={canWrite}
+              busy={listLoading || pending}
+              inspectorOpen={inspectorOpen}
+              onToggleInspector={() => setInspectorOpen(value => !value)}
+              onRefresh={() => {
+                cache?.invalidate();
+                void conceptStore.load();
+                setRefresh(value => value + 1);
+              }}
+              onCreate={() => {
+                setRecoveryDraft(undefined);
+                setCreateOpen(true);
+              }}
             />
-          }
-        >
-          <KnowledgeIndexTools
-            compact={compact}
-            query={query}
-            onQueryChange={setQuery}
-            searchRef={searchRef}
-            status={status}
-            onStatusChange={setStatus}
-            counts={filterCounts}
-            display={display}
-            canWrite={canWrite}
-            busy={listLoading || pending}
-            inspectorOpen={inspectorOpen}
-            onToggleInspector={() => setInspectorOpen(value => !value)}
-            onRefresh={() => {
-              cache?.invalidate();
-              void conceptStore.load();
-              setRefresh(value => value + 1);
-            }}
-            onCreate={() => {
-              setRecoveryDraft(undefined);
-              setCreateOpen(true);
-            }}
-          />
-        </LibraryIndexHeader>
-        <WorkspacePanelBody grid className={indexStyles.content}>
-          <ExtractionDemoNotice />
-          {!canWrite || draftError || drafts.length || mutationFeedback ? (
-            <div className={indexStyles.messages}>
-              {!canWrite ? (
-                <p className={styles.readOnly} role="status">
-                  {readOnlyReason ?? '当前为只读模式，暂不能修改知识。'}
-                </p>
-              ) : null}
-              {mutationFeedback && !(mutationFeedback.error && (archiveItem || trashItem)) ? (
-                <p
-                  role={mutationFeedback.error ? 'alert' : 'status'}
-                  className={mutationFeedback.error ? styles.error : styles.notice}
-                >
-                  “{mutationFeedback.title}”：<span>{mutationFeedback.text}</span>
-                </p>
-              ) : null}
-              {draftError ? (
-                <p role="alert" className={styles.error}>
-                  {draftError}
-                </p>
-              ) : null}
-              {drafts.length ? (
-                <section className={styles.notice} aria-label="未保存的知识草稿">
-                  <strong>有 {drafts.length} 条知识草稿尚未保存</strong>
-                  {drafts.map(draft => (
-                    <Button
-                      key={draft.candidateId}
-                      variant="ghost"
-                      onPress={() => {
-                        if (draft.definitionTarget) {
-                          navigate(
-                            knowledgeLibraryPath({
-                              page: 'concepts',
-                              scope: 'all',
-                              query: '',
-                              id: draft.definitionTarget.conceptId,
-                              definitionDraftId: draft.candidateId
-                            })
-                          );
-                          return;
-                        }
-                        setRecoveryDraft(draft);
-                        if (draft.kind === 'create') setCreateOpen(true);
-                        else setEditDraft(draft);
-                      }}
-                    >
-                      恢复草稿：{draft.value.title || '未命名知识'}
-                    </Button>
-                  ))}
-                </section>
-              ) : null}
-            </div>
-          ) : null}
-          <div className={indexStyles.indexWrap}>
-            <section className={indexStyles.indexMain} aria-label="知识列表">
-              {listError ? (
-                <p role="alert" className={indexStyles.loadError}>
-                  <span>{listError}</span>{' '}
-                  <Button variant="ghost" size="compact" onPress={() => setRefresh(value => value + 1)}>
-                    重试加载列表
-                  </Button>
-                </p>
-              ) : null}
-              <div
-                className={indexStyles.listScroll}
-                role="region"
-                aria-label="知识列表内容"
-                tabIndex={0}
-                aria-busy={listLoading}
-                onKeyDown={event => {
-                  handleKnowledgeListKeys(event);
-                  if (
-                    event.key === 'Escape' &&
-                    selectedItemId &&
-                    props.onCloseItem &&
-                    !(event.target as Element).closest('[role="menu"], [role="dialog"]')
-                  )
-                    props.onCloseItem();
-                }}
-              >
-                {listLoading && items.length === 0 ? (
-                  <p className={indexStyles.empty} role="status">
-                    正在加载知识…
+          </LibraryIndexHeader>
+          <WorkspacePanelBody grid className={indexStyles.content}>
+            <ExtractionDemoNotice />
+            {!canWrite || draftError || drafts.length || mutationFeedback ? (
+              <div className={indexStyles.messages}>
+                {!canWrite ? (
+                  <p className={styles.readOnly} role="status">
+                    {readOnlyReason ?? '当前为只读模式，暂不能修改知识。'}
                   </p>
                 ) : null}
-                {!listLoading &&
-                !listError &&
-                visible.length === 0 &&
-                (status !== 'ungrouped' || conceptState.status === 'ready') ? (
-                  <div className={indexStyles.empty}>
-                    <EmptyArt variant={items.length === 0 ? 'knowledge' : 'search'} />
-                    <strong>{items.length === 0 ? '还没有知识' : '没有符合条件的知识。'}</strong>
-                    <p>
-                      {items.length === 0
-                        ? '可从笔记标注创建知识点，或手动新建。'
-                        : '试试换个关键词，或者清除筛选条件。'}
-                    </p>
-                    {items.length === 0 ? (
-                      canWrite ? (
-                        <Button
-                          variant="primary"
-                          isDisabled={pending}
-                          onPress={() => {
-                            setRecoveryDraft(undefined);
-                            setCreateOpen(true);
-                          }}
-                        >
-                          <PlusIcon size={16} />
-                          新建知识点
-                        </Button>
-                      ) : null
-                    ) : (
+                {mutationFeedback && !(mutationFeedback.error && (archiveItem || trashItem)) ? (
+                  <p
+                    role={mutationFeedback.error ? 'alert' : 'status'}
+                    className={mutationFeedback.error ? styles.error : styles.notice}
+                  >
+                    “{mutationFeedback.title}”：<span>{mutationFeedback.text}</span>
+                  </p>
+                ) : null}
+                {draftError ? (
+                  <p role="alert" className={styles.error}>
+                    {draftError}
+                  </p>
+                ) : null}
+                {drafts.length ? (
+                  <section className={styles.notice} aria-label="未保存的知识草稿">
+                    <strong>有 {drafts.length} 条知识草稿尚未保存</strong>
+                    {drafts.map(draft => (
                       <Button
+                        key={draft.candidateId}
                         variant="ghost"
                         onPress={() => {
-                          if (props.onResetFilters) props.onResetFilters();
-                          else {
-                            setQuery('');
-                            setStatus('all');
+                          if (draft.definitionTarget) {
+                            navigate(
+                              knowledgeLibraryPath({
+                                page: 'concepts',
+                                scope: 'all',
+                                query: '',
+                                id: draft.definitionTarget.conceptId,
+                                definitionDraftId: draft.candidateId
+                              })
+                            );
+                            return;
                           }
+                          setRecoveryDraft(draft);
+                          if (draft.kind === 'create') setCreateOpen(true);
+                          else setEditDraft(draft);
                         }}
                       >
-                        清除搜索与筛选
+                        恢复草稿：{draft.value.title || '未命名知识'}
                       </Button>
-                    )}
-                  </div>
+                    ))}
+                  </section>
                 ) : null}
-                {status === 'ungrouped' && conceptState.status !== 'ready' ? (
-                  <div className={indexStyles.empty} role="status">
-                    <p>{conceptState.error || '正在加载概念归属…'}</p>
-                    {conceptState.error ? <Button onPress={() => void conceptStore.load()}>重试加载概念</Button> : null}
-                  </div>
-                ) : null}
-                <KnowledgeIndexSections
-                  sections={sections}
-                  view={display.view}
-                  showHeadings={display.group !== 'none'}
-                  collapsed={collapsed}
-                  onToggle={id =>
-                    setCollapsed(current => {
-                      const next = new Set(current);
-                      if (next.has(id)) next.delete(id);
-                      else next.add(id);
-                      return next;
-                    })
-                  }
-                  selectedItemId={selectedItemId}
-                  disabled={pending}
-                  properties={display.properties}
-                  onSelect={props.onSelectItem}
-                  onOpenMenu={(item, point) => setMenu({ ...point, item })}
-                />
               </div>
-            </section>
-            <LibraryInspector
-              isOpen={inspectorOpen}
-              label="知识检查器"
-              onClose={() => {
-                setInspectorOpen(false);
-                props.onCloseItem?.();
-              }}
-            >
-              <section
-                className={`${indexStyles.inspectorBody} ${styles.detailPanel}`}
-                tabIndex={0}
-                aria-label="知识详情面板"
-                aria-busy={detailLoading || pending}
-              >
-                {notice ? (
-                  <p role="status" className={styles.notice}>
-                    {notice}
+            ) : null}
+            <div className={indexStyles.indexWrap}>
+              <section className={indexStyles.indexMain} aria-label="知识列表">
+                {listError ? (
+                  <p role="alert" className={indexStyles.loadError}>
+                    <span>{listError}</span>{' '}
+                    <Button variant="ghost" size="compact" onPress={() => setRefresh(value => value + 1)}>
+                      重试加载列表
+                    </Button>
                   </p>
                 ) : null}
-                {purgeAwaitingId && !purgePreview ? (
-                  <Button isDisabled={pending} onPress={() => void checkPurgeResult()}>
-                    核对清理结果
+                <div
+                  className={indexStyles.listScroll}
+                  role="region"
+                  aria-label="知识列表内容"
+                  tabIndex={0}
+                  aria-busy={listLoading}
+                  onKeyDown={event => {
+                    handleKnowledgeListKeys(event);
+                    if (
+                      event.key === 'Escape' &&
+                      selectedItemId &&
+                      props.onCloseItem &&
+                      !(event.target as Element).closest('[role="menu"], [role="dialog"]')
+                    )
+                      props.onCloseItem();
+                  }}
+                >
+                  {listLoading && items.length === 0 ? (
+                    <p className={indexStyles.empty} role="status">
+                      正在加载知识…
+                    </p>
+                  ) : null}
+                  {!listLoading &&
+                  !listError &&
+                  visible.length === 0 &&
+                  (status !== 'ungrouped' || conceptState.status === 'ready') ? (
+                    <div className={indexStyles.empty}>
+                      <EmptyArt variant={items.length === 0 ? 'knowledge' : 'search'} />
+                      <strong>{items.length === 0 ? '还没有知识' : '没有符合条件的知识。'}</strong>
+                      <p>
+                        {items.length === 0
+                          ? '可从笔记标注创建知识点，或手动新建。'
+                          : '试试换个关键词，或者清除筛选条件。'}
+                      </p>
+                      {items.length === 0 ? (
+                        canWrite ? (
+                          <Button
+                            variant="primary"
+                            isDisabled={pending}
+                            onPress={() => {
+                              setRecoveryDraft(undefined);
+                              setCreateOpen(true);
+                            }}
+                          >
+                            <PlusIcon size={16} />
+                            新建知识点
+                          </Button>
+                        ) : null
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          onPress={() => {
+                            if (props.onResetFilters) props.onResetFilters();
+                            else {
+                              setQuery('');
+                              setStatus('all');
+                            }
+                          }}
+                        >
+                          清除搜索与筛选
+                        </Button>
+                      )}
+                    </div>
+                  ) : null}
+                  {status === 'ungrouped' && conceptState.status !== 'ready' ? (
+                    <div className={indexStyles.empty} role="status">
+                      <p>{conceptState.error || '正在加载概念归属…'}</p>
+                      {conceptState.error ? (
+                        <Button onPress={() => void conceptStore.load()}>重试加载概念</Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <KnowledgeIndexSections
+                    sections={sections}
+                    view={display.view}
+                    showHeadings={display.group !== 'none'}
+                    collapsed={collapsed}
+                    onToggle={id =>
+                      setCollapsed(current => {
+                        const next = new Set(current);
+                        if (next.has(id)) next.delete(id);
+                        else next.add(id);
+                        return next;
+                      })
+                    }
+                    selectedItemId={selectedItemId}
+                    disabled={pending}
+                    properties={display.properties}
+                    onSelect={props.onSelectItem}
+                    onOpenMenu={(item, point) => setMenu({ ...point, item })}
+                  />
+                </div>
+              </section>
+            </div>
+          </WorkspacePanelBody>
+          <WorkspacePanelFooter className={indexStyles.footer}>
+            <span>
+              显示 {visible.length} / {items.length} 条知识
+            </span>
+            <span>
+              {status === 'trash' ? (
+                '保留至手动清理；不会自动到期删除'
+              ) : (
+                <>
+                  待确认 {counts.candidate ?? 0} · 已确认 {counts.confirmed ?? 0} · 已归档 {counts.archived ?? 0}
+                </>
+              )}
+            </span>
+          </WorkspacePanelFooter>
+        </div>
+        <LibraryInspector
+          isOpen={inspectorOpen}
+          label="知识检查器"
+          onClose={() => {
+            setInspectorOpen(false);
+            props.onCloseItem?.();
+          }}
+        >
+          <section
+            className={`${indexStyles.inspectorBody} ${styles.detailPanel}`}
+            tabIndex={0}
+            aria-label="知识详情面板"
+            aria-busy={detailLoading || pending}
+          >
+            {notice ? (
+              <p role="status" className={styles.notice}>
+                {notice}
+              </p>
+            ) : null}
+            {purgeAwaitingId && !purgePreview ? (
+              <Button isDisabled={pending} onPress={() => void checkPurgeResult()}>
+                核对清理结果
+              </Button>
+            ) : null}
+            {detailError ? (
+              <p role="alert" className={styles.error}>
+                {detailError}{' '}
+                {!archiveItem ? (
+                  <Button variant="ghost" onPress={() => setRefresh(value => value + 1)}>
+                    重新加载知识
                   </Button>
                 ) : null}
-                {detailError ? (
-                  <p role="alert" className={styles.error}>
-                    {detailError}{' '}
-                    {!archiveItem ? (
-                      <Button variant="ghost" onPress={() => setRefresh(value => value + 1)}>
-                        重新加载知识
-                      </Button>
-                    ) : null}
-                  </p>
-                ) : null}
-                {selectedItemId ? (
-                  detailContent
-                ) : (
-                  <div className={`${styles.empty} ${styles.emptyDetail}`}>
-                    <KnowledgeIcon size={26} />
-                    <h2>选择一项以查看详情</h2>
-                    <p>单击知识点查看内容、来源和学习目标。</p>
-                  </div>
-                )}
-              </section>
-            </LibraryInspector>
-          </div>
-        </WorkspacePanelBody>
-        <WorkspacePanelFooter className={indexStyles.footer}>
-          <span>
-            显示 {visible.length} / {items.length} 条知识
-          </span>
-          <span>
-            {status === 'trash' ? (
-              '保留至手动清理；不会自动到期删除'
+              </p>
+            ) : null}
+            {selectedItemId ? (
+              detailContent
             ) : (
-              <>
-                待确认 {counts.candidate ?? 0} · 已确认 {counts.confirmed ?? 0} · 已归档 {counts.archived ?? 0}
-              </>
+              <div className={`${styles.empty} ${styles.emptyDetail}`}>
+                <KnowledgeIcon size={26} />
+                <h2>选择一项以查看详情</h2>
+                <p>单击知识点查看内容、来源和学习目标。</p>
+              </div>
             )}
-          </span>
-        </WorkspacePanelFooter>
+          </section>
+        </LibraryInspector>
         <PointMenu
           point={menu ? { x: menu.x, y: menu.y } : null}
           onOpenChange={open => {

@@ -180,13 +180,15 @@ describe('Notes index skeleton', () => {
     expect(iconView).toBeInTheDocument();
     expect(iconView.querySelectorAll('[data-art-kind="folder"]')).toHaveLength(3);
     expect(iconView.querySelectorAll('[data-art-kind="document"]')).toHaveLength(3);
-    expect(iconView.querySelectorAll('[data-art-kind] > svg')).toHaveLength(6);
+    for (const art of iconView.querySelectorAll('[data-art-kind]')) {
+      expect(art.querySelector('svg')).toBeInTheDocument();
+    }
     expect(iconView.querySelectorAll('[data-art-kind][aria-hidden="true"]')).toHaveLength(6);
 
     await userEvent.click(screen.getByRole('button', { name: '列表视图' }));
     const table = screen.getByTestId('notes-index-scroll');
     expect(table.querySelector('[data-art-kind="folder"]')).toBeInTheDocument();
-    expect(table.querySelector('[data-art-kind="document"] > svg')).toBeInTheDocument();
+    expect(table.querySelector('[data-art-kind="document"] svg')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: '图标视图' }));
     const iconViewAfterToggle = screen.getByTestId('notes-index-scroll');

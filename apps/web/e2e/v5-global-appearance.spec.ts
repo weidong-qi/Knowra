@@ -25,6 +25,28 @@ async function selectedControlContrast(locator: Locator, thumb = false) {
   }, thumb);
 }
 
+test('手机可直接选择最后一个强调色，深色模式下开关圆点清晰可见', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockEditorWorkspace(page, []);
+  await page.addInitScript(() =>
+    localStorage.setItem('knowra:notes-index-appearance:v1', JSON.stringify({ mode: 'dark' }))
+  );
+  await page.goto('/#/settings');
+  await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
+  const nebula = page.getByRole('button', { name: '星云蓝紫' });
+  const bounds = await nebula.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+  await nebula.click();
+  await expect(nebula).toHaveAttribute('aria-pressed', 'true');
+  const toggle = page.getByRole('switch', { name: '独立间距' });
+  const label = toggle.locator('xpath=ancestor::label');
+  if (!(await toggle.isChecked())) await label.click();
+  await expect(toggle).toBeChecked();
+  const thumb = label.locator('[class*="switchThumb"]');
+  await expect.poll(() => selectedControlContrast(thumb, true)).toBeGreaterThanOrEqual(3);
+});
+
 for (const mode of ['light', 'dark'] as const) {
   test(`${mode} 强调底色上的标签勾选保持可见`, async ({ page }) => {
     await mockEditorWorkspace(page, []);
@@ -778,4 +800,59 @@ test('短视口内可透过提醒间隙点击、滚动提醒并使用限时撤�
   await expect(undo).toBeInViewport();
   await undo.click();
   await expect(page.getByRole('checkbox', { name: '完成「测试撤销」', exact: true })).toBeVisible();
+});
+
+test('工作台全高三岛与贴边分栏在笔记预览、编辑检查器与知识库检查器间保持一致', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockEditorWorkspace(page, []);
+
+  await page.goto('/#/settings');
+  await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
+  await page.getByRole('button', { name: '全高三岛', exact: true }).click();
+  await expect(page.getByRole('button', { name: '全高三岛', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  // 笔记索引：左侧目录岛、中间索引岛与右侧全高预览岛之间均有外栏间隙，舞台外壳透明。
+  await page.goto('/#/materials');
+  const stage = page.locator('#feature-stage');
+  await page.getByRole('button', { name: '预览栏', exact: true }).click();
+  const preview = page.getByRole('complementary', { name: '笔记预览' });
+  await expect(preview).toBeVisible();
+  await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(preview).toHaveCSS('border-top-left-radius', '12px');
+  const indexRects = await preview.evaluate(aside => {
+    const main = aside.previousElementSibling!;
+    return {
+      mainHeight: main.getBoundingClientRect().height,
+      asideHeight: aside.getBoundingClientRect().height,
+      gap: aside.getBoundingClientRect().left - main.getBoundingClientRect().right
+    };
+  });
+  expect(Math.abs(indexRects.mainHeight - indexRects.asideHeight)).toBeLessThanOrEqual(2);
+  expect(indexRects.gap).toBeGreaterThanOrEqual(4);
+  expect(indexRects.gap).toBeLessThanOrEqual(6);
+
+  // 笔记编辑：打开检查器后同样形成全高三岛。
+  await page.goto('/#/materials/notes/note-1');
+  const editorToggle = page.getByRole('button', { name: '切换文档检查器', exact: true });
+  if ((await editorToggle.getAttribute('aria-pressed')) !== 'true') await editorToggle.click();
+  const editorInspector = page.getByRole('complementary', { name: '文档检查器' });
+  await expect(editorInspector).toBeVisible();
+  await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(editorInspector).toHaveCSS('border-top-left-radius', '12px');
+
+  // 知识库：检查器随「贴边分栏」切换为 0px 圆角贴边分隔。
+  await page.goto('/#/knowledge');
+  await page.getByRole('button', { name: '详情栏', exact: true }).click();
+  const knowledgeInspector = page.getByRole('complementary', { name: '知识检查器' });
+  await expect(knowledgeInspector).toBeVisible();
+  await expect(stage).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(knowledgeInspector).toHaveCSS('border-top-left-radius', '12px');
+
+  await page.goto('/#/settings');
+  await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: /外观/ }).click();
+  await page.getByRole('button', { name: '连体贴边', exact: true }).click();
+  await page.goto('/#/knowledge');
+  await expect(knowledgeInspector).toHaveCSS('border-top-left-radius', '0px');
+  await expect(stage).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });

@@ -446,7 +446,9 @@ for (const viewport of viewports)
       await page.goto('/#/materials?folder=folder-1');
       if (viewport.width <= 560) {
         const index = page.getByRole('article', { name: '笔记索引', exact: true });
-        const current = index.locator('header strong');
+        const current = index
+          .getByRole('navigation', { name: '当前位置', exact: true })
+          .locator('[aria-current="page"]');
         await expect(current).toHaveText(folderName);
         await checkUiFont('top-path-current', current);
         await expect(current).toBeInViewport({ ratio: 0.95 });

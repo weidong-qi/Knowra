@@ -1,0 +1,1407 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    知境 · 笔记与 PDF 图标探索
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #fafbfe;
+      color: #202936;
+      font-family:
+        Inter,
+        -apple-system,
+        'PingFang SC',
+        sans-serif;
+    }
+    main {
+      max-width: 1110px;
+      margin: auto;
+      padding: 38px clamp(18px, 5vw, 70px) 50px;
+    }
+    header,
+    .section,
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    header {
+      border-bottom: 1px solid #d7dfeb;
+      padding-bottom: 18px;
+    }
+    header b {
+      font-family: Georgia, serif;
+      font-size: 21px;
+    }
+    small,
+    .caption,
+    time {
+      color: #646961;
+      font-size: 12px;
+    }
+    h1 {
+      font-family: 'Songti SC', serif;
+      font-size: clamp(29px, 4vw, 46px);
+      font-weight: 550;
+      letter-spacing: -0.04em;
+      margin: 32px 0 19px;
+    }
+    input:focus-visible {
+      outline: 3px solid #5684ab;
+      outline-offset: 3px;
+    }
+
+    .stage {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .direction {
+      background: #f1f4f9;
+      border: 1px solid #dfe5ed;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .direction h2 {
+      font-size: 17px;
+      margin: 0 0 5px;
+    }
+    .direction p {
+      font-size: 12px;
+      color: #586478;
+      margin: 0;
+    }
+    .pair {
+      display: flex;
+      gap: 8px;
+      justify-content: space-around;
+      padding: 28px 0 4px;
+    }
+    .spec {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 12px;
+      --size: clamp(56px, 6.3vw, 84px);
+    }
+    .cover {
+      position: relative;
+      width: var(--size, 52px);
+      aspect-ratio: 52/66;
+      container-type: inline-size;
+      isolation: isolate;
+      filter: drop-shadow(1px 4px 3px #26385722);
+      --accent: #397bd9;
+      --light: #7fe8ff;
+    }
+    .pdf {
+      --accent: #7565df;
+      --light: #b8afff;
+    }
+    .face,
+    .art,
+    .mark,
+    .word {
+      position: absolute;
+    }
+    .face {
+      inset: 0;
+      overflow: hidden;
+    }
+    .word {
+      z-index: 2;
+      font:
+        600 18cqw/1 -apple-system,
+        BlinkMacSystemFont,
+        sans-serif;
+      letter-spacing: -0.055em;
+    }
+    .art,
+    .mark {
+      pointer-events: none;
+      transition:
+        transform 0.65s cubic-bezier(0.2, 0.75, 0.2, 1),
+        opacity 0.45s;
+    }
+    .cover:before,
+    .cover:after,
+    .face:before,
+    .face:after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+    }
+    .sample {
+      --active: 0;
+    }
+    @media (hover: hover) {
+      .sample:hover {
+        --active: 1;
+      }
+    }
+    .sample:focus-visible {
+      --active: 1;
+      outline: 2px solid #4870c7;
+      outline-offset: 3px;
+    }
+    .art {
+      opacity: var(--active);
+    }
+    /* 两张半透明片材，以错位的上沿形成索引。 */
+    [data-look='index'] .cover:before {
+      inset: 1% 9% 10% 6%;
+      border-radius: 9% 10% 5% 5%;
+      background: linear-gradient(118deg, #afc6e2, #e1efff);
+      transform: rotate(-5deg);
+    }
+    [data-look='index'] .pdf:before {
+      background: linear-gradient(118deg, #c3bfe1, #f0edff);
+      transform: rotate(4deg);
+    }
+    [data-look='index'] .face {
+      inset: 9% 0 0;
+      background: linear-gradient(132deg, #edf6ffeb, #d7e5f4e0 65%, #b7cde6);
+      border: 1px solid #b9ccdf;
+      border-radius: 6% 13% 7% 7%;
+    }
+    [data-look='index'] .pdf .face {
+      background: linear-gradient(140deg, #f5f4ffeb, #e1def2e0 67%, #c7c2df);
+      border-color: #cfcee3;
+      clip-path: polygon(0 0, 75% 0, 100% 20%, 100% 100%, 0 100%);
+    }
+    [data-look='index'] .art {
+      inset: -26%;
+      background:
+        radial-gradient(ellipse at 80% 48%, var(--light), transparent 45%),
+        linear-gradient(58deg, transparent 25%, var(--accent), transparent 78%);
+      transform: translateY(calc((1 - var(--active)) * 20%));
+    }
+    [data-look='index'] .mark {
+      inset: 48% 0 0;
+      background: linear-gradient(116deg, #fff9, #fff3);
+      border-top: 1px solid #fffe;
+    }
+    [data-look='index'] .word {
+      bottom: 10%;
+      left: 14%;
+      color: #21375a;
+    }
+    /* 暗色圆窗以偏心内圈形成月牙。 */
+    [data-look='orbit'] .face {
+      background: linear-gradient(135deg, #273448, #101a30 76%);
+      border-radius: 14%;
+    }
+    [data-look='orbit'] .pdf .face {
+      border-radius: 5%;
+      clip-path: polygon(0 0, 77% 0, 100% 18%, 100% 100%, 0 100%);
+    }
+    [data-look='orbit'] .mark,
+    [data-look='orbit'] .art {
+      width: 66%;
+      aspect-ratio: 1;
+      left: 18%;
+      top: 15%;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #7386a0, #36465e 54%, #182438);
+    }
+    [data-look='orbit'] .art {
+      z-index: 1;
+      background: conic-gradient(from 30deg, var(--light), var(--accent), #202e4b, var(--light));
+      transform: rotate(calc(var(--active) * 90deg));
+    }
+    [data-look='orbit'] .face:after {
+      z-index: 1;
+      inset: 18% 18% auto auto;
+      width: 57%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: linear-gradient(130deg, #27384e, #111c2f);
+    }
+    [data-look='orbit'] .pdf .face:before {
+      right: 0;
+      top: 0;
+      width: 23%;
+      height: 18%;
+      background: #52617d;
+    }
+    [data-look='orbit'] .word {
+      bottom: 10%;
+      left: 12%;
+      color: #e5edff;
+      font-size: 16cqw;
+      letter-spacing: 0.02em;
+    }
+    /* 白纸只露出书口，悬停时彩色内页展开。 */
+    [data-look='edge'] .cover {
+      --accent: #3865ff;
+      --light: #9ee2ff;
+    }
+    [data-look='edge'] .pdf {
+      --accent: #7245d6;
+      --light: #cab4ff;
+    }
+    [data-look='edge'] .face {
+      border-radius: 3% 9% 9% 3%;
+      border: 1px solid #d2dbea;
+      background: #fff;
+    }
+    [data-look='edge'] .face:before {
+      inset: 0 auto 0 0;
+      width: 9%;
+      background: var(--accent);
+    }
+    [data-look='edge'] .pdf .face {
+      clip-path: polygon(0 0, 72% 0, 100% 22%, 100% 100%, 0 100%);
+    }
+    [data-look='edge'] .pdf .face:before {
+      inset: 0 0 auto auto;
+      width: 28%;
+      height: 22%;
+      background: linear-gradient(45deg, #dfdbff, var(--accent));
+    }
+    [data-look='edge'] .art {
+      inset: 0;
+      opacity: 1;
+      clip-path: polygon(15% 100%, 100% 32%, 100% 100%);
+      background: repeating-linear-gradient(134deg, var(--light) 0 5%, var(--accent) 6% 11%, #fff 12% 13%);
+      transform: translateY(calc(57% - var(--active) * 57%));
+    }
+    [data-look='edge'] .word {
+      top: 15%;
+      left: 17%;
+      color: #1c2e50;
+      font-size: 24cqw;
+    }
+    [data-look='edge'] .pdf .word {
+      font-size: 19cqw;
+      top: 34%;
+    }
+
+    /* 磨砂封套与独立的彩色内页 */
+    [data-look='core'] .cover {
+      --pigment:
+        radial-gradient(ellipse at 22% 34%, #a0f2ce, transparent 40%),
+        radial-gradient(ellipse at 72% 20%, #4186ff, transparent 55%),
+        linear-gradient(135deg, #375569, #243999 63%, #bd9de3);
+    }
+    [data-look='core'] .pdf {
+      --pigment:
+        radial-gradient(ellipse at 75% 28%, #ffbd9f, transparent 38%),
+        radial-gradient(ellipse at 26% 30%, #af78ff, transparent 55%),
+        linear-gradient(145deg, #8d58b0, #74326a 70%, #efe3ff);
+    }
+    [data-look='core'] .cover:before {
+      inset: 4% 7% 5%;
+      border-radius: 9%;
+      background: var(--pigment);
+      transform-origin: 50% 95%;
+      transform: translateY(calc(-13% * var(--active))) rotate(calc(-4deg * var(--active)));
+      transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    [data-look='core'] .face {
+      inset: 14% 0 0;
+      border-radius: 8% 8% 12% 12%;
+      border: 1px solid #ffffffba;
+      background: linear-gradient(155deg, #ecf4ffa1, #ecf0f9da 64%, #e7eef8ec);
+      backdrop-filter: blur(5px);
+      box-shadow: inset 0 -1px 1px #7689a355;
+    }
+    [data-look='core'] .word {
+      bottom: 12%;
+      left: 13%;
+      color: #344357;
+    }
+
+    /* 纸刊双层日晕 */
+    [data-look^='halo'] .cover {
+      --sun: #f7ac86;
+      --sky: #91bded;
+    }
+    [data-look^='halo'] .pdf {
+      --sun: #ff9c6f;
+      --sky: #bd8fbf;
+    }
+    [data-look^='halo'] .face {
+      background: var(--stock);
+      border-radius: 3%;
+      border: 1px solid #75849b38;
+    }
+    [data-look^='halo'] .pdf:before,
+    [data-look^='halo'] .pdf:after {
+      inset: 1% 0;
+      border-radius: 3%;
+      background: #aeb4c1;
+      z-index: -1;
+      transform-origin: 10% 90%;
+      transition: transform 0.6s;
+    }
+    [data-look^='halo'] .pdf:before {
+      transform: rotate(calc(2deg + 6deg * var(--active)));
+    }
+    [data-look^='halo'] .pdf:after {
+      background: #686b79;
+      transform: rotate(calc(1deg + 3deg * var(--active)));
+    }
+    [data-look^='halo'] .art {
+      inset: 18% -35% -27%;
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 39% 55% at 38% 93%, var(--tag-sun, var(--sun)) 15%, transparent 94%),
+        radial-gradient(ellipse 49% 53% at 68% 88%, var(--tag-sky, var(--sky)) 12%, transparent 95%);
+      transform: translate(calc(var(--x, 0) * 5%), calc(var(--active) * -16% + var(--y, 0) * 3%));
+    }
+    [data-look^='halo'] .mark {
+      inset: 0;
+      animation: halo-breathe 2.8s ease-in-out infinite alternate;
+      animation-play-state: paused;
+      background: radial-gradient(ellipse at 45% 94%, var(--tag-sun, var(--sun)), transparent 46%);
+      opacity: 0.16;
+    }
+    @media (hover: hover) {
+      [data-look^='halo'] .sample:hover .mark {
+        animation-play-state: running;
+      }
+    }
+    [data-look^='halo'] .sample:focus-visible .mark {
+      animation-play-state: running;
+    }
+    @keyframes halo-breathe {
+      to {
+        opacity: 0.36;
+        transform: scale(1.06);
+      }
+    }
+    [data-look^='halo'] .word {
+      top: 13%;
+      left: 11%;
+      font:
+        normal 30cqw/0.95 Georgia,
+        serif;
+      letter-spacing: -0.085em;
+      color: var(--ink);
+    }
+    [data-look^='halo'] .face:after {
+      top: 44%;
+      left: 12%;
+      height: 1px;
+      width: 25%;
+      background: var(--ink);
+      opacity: 0.55;
+    }
+
+    /* 横跨书口的晨光，留出完整的上半页。 */
+    [data-look='halo-horizon'] .cover {
+      --sun: #ffb596;
+      --sky: #83b9ed;
+    }
+    [data-look='halo-horizon'] .pdf {
+      --sun: #edae94;
+      --sky: #839bdc;
+    }
+    [data-look='halo-horizon'] .art {
+      inset: 25% -22% -15%;
+      background:
+        radial-gradient(ellipse 64% 22% at 45% 76%, var(--tag-sun, var(--sun)), transparent 97%),
+        radial-gradient(ellipse 76% 42% at 54% 100%, var(--tag-sky, var(--sky)) 14%, transparent 96%);
+    }
+    [data-look='halo-horizon'] .word {
+      left: 0;
+      right: 0;
+      text-align: center;
+      top: 15%;
+      font-size: 33cqw;
+    }
+    [data-look='halo-horizon'] .face:after {
+      width: 16%;
+      left: 42%;
+      top: 48%;
+    }
+    /* 日食从上缘进入画面，刊名压在下方。 */
+    [data-look='halo-eclipse'] .cover {
+      --sun: #e7ad96;
+      --sky: #9999d4;
+    }
+    [data-look='halo-eclipse'] .pdf {
+      --sun: #e8a082;
+      --sky: #9c87dc;
+    }
+    [data-look='halo-eclipse'] .art {
+      inset: -28% -5% 30%;
+      background: radial-gradient(
+        circle at 57% 38%,
+        var(--stock) 0 31%,
+        var(--tag-sun, var(--sun)) 34%,
+        var(--tag-sky, var(--sky)) 39%,
+        transparent 52%
+      );
+      transform: translate(calc(var(--x, 0) * 4%), calc(var(--active) * 8% + var(--y, 0) * 3%));
+    }
+    [data-look='halo-eclipse'] .mark {
+      background: radial-gradient(circle at 60% 9%, var(--tag-sky, var(--sky)), transparent 40%);
+    }
+    [data-look='halo-eclipse'] .word {
+      top: auto;
+      bottom: 12%;
+      font-size: 34cqw;
+    }
+    [data-look='halo-eclipse'] .face:after {
+      top: 54%;
+      width: 72%;
+    }
+    [data-look='halo-eclipse'] .pdf:before,
+    [data-look='halo-eclipse'] .pdf:after {
+      transform-origin: 95% 95%;
+      rotate: calc(-2deg - 10deg * var(--active));
+    }
+    /* 侧光贴着书脊滑入，字标靠外侧对齐。 */
+    [data-look='halo-spine'] .cover {
+      --sun: #8ecec7;
+      --sky: #718ed3;
+    }
+    [data-look='halo-spine'] .pdf {
+      --sun: #a8dacc;
+      --sky: #7399cf;
+    }
+    [data-look='halo-spine'] .art {
+      inset: -16% 35% -16% -28%;
+      background:
+        radial-gradient(ellipse 38% 58% at 33% 43%, var(--tag-sun, var(--sun)), transparent 96%),
+        radial-gradient(ellipse 42% 57% at 25% 76%, var(--tag-sky, var(--sky)), transparent 94%);
+      transform: translate(calc(var(--active) * 15% + var(--x, 0) * 3%), calc(var(--y, 0) * 6%));
+    }
+    [data-look='halo-spine'] .mark {
+      background: linear-gradient(90deg, var(--tag-sky, var(--sky)), transparent 19%);
+    }
+    [data-look='halo-spine'] .word {
+      left: auto;
+      right: 10%;
+      top: 14%;
+    }
+    [data-look='halo-spine'] .face:after {
+      left: auto;
+      right: 10%;
+      top: 43%;
+      width: 30%;
+    }
+    [data-look='halo-spine'] .pdf:before {
+      transform: translateX(calc(3% + 6% * var(--active)));
+    }
+    [data-look='halo-spine'] .pdf:after {
+      transform: translateX(calc(1% + 3% * var(--active)));
+    }
+    /* 两块互相叠印的彩墨，在封面下端汇合。 */
+    [data-look='halo-duo'] .cover {
+      --sun: #f7af96;
+      --sky: #9ca9ec;
+    }
+    [data-look='halo-duo'] .pdf {
+      --sun: #f1a1ae;
+      --sky: #89a7e7;
+    }
+    [data-look='halo-duo'] .art,
+    [data-look='halo-duo'] .mark {
+      inset: 28% -30% -18%;
+      opacity: 0.8;
+      animation: none;
+    }
+    [data-look='halo-duo'] .art {
+      background: radial-gradient(ellipse 33% 45% at 18% 62%, var(--tag-sun, var(--sun)) 17%, transparent 95%);
+      transform: translate(calc(var(--active) * 15% + var(--x, 0) * 2%), calc(var(--active) * -6%));
+    }
+    [data-look='halo-duo'] .mark {
+      background: radial-gradient(ellipse 37% 47% at 78% 75%, var(--tag-sky, var(--sky)) 17%, transparent 95%);
+      transform: translate(calc(var(--active) * -14%), calc(var(--y, 0) * 4% - var(--active) * 9%));
+    }
+    [data-look='halo-italic'] .word,
+    [data-look='halo-duo'] .word {
+      font-size: 37cqw;
+      font-style: italic;
+    }
+    [data-look='halo-duo'] .face:after {
+      top: 10%;
+      left: auto;
+      right: 10%;
+      width: 12%;
+    }
+    /* 小开窗把光晕限制在印刷画幅里，框线与题签保持静止。 */
+    [data-look='halo-window'] .cover {
+      --sun: #f5bf90;
+      --sky: #9ccacf;
+    }
+    [data-look='halo-window'] .pdf {
+      --sun: #eab2a2;
+      --sky: #7caccb;
+    }
+    [data-look='halo-window'] .face:before {
+      inset: 10% 10% 35%;
+      border: 1px solid var(--ink);
+      opacity: 0.24;
+    }
+    [data-look='halo-window'] .art {
+      inset: 12% 13% 37%;
+      transform: none;
+      background:
+        radial-gradient(ellipse at 42% 77%, var(--tag-sun, var(--sun)), transparent 48%),
+        radial-gradient(ellipse at 72% 90%, var(--tag-sky, var(--sky)), transparent 65%);
+      background-size: 155% 155%;
+      background-position: calc(50% + var(--x, 0) * 9%) calc(44% + var(--active) * 32% + var(--y, 0) * 5%);
+      transition: background-position 0.65s;
+    }
+    [data-look='halo-window'] .mark {
+      display: none;
+    }
+    [data-look='halo-window'] .word {
+      top: auto;
+      bottom: 9%;
+      font-size: 23cqw;
+    }
+    [data-look='halo-window'] .face:after {
+      left: auto;
+      right: 11%;
+      top: 81%;
+      width: 17%;
+    }
+    details {
+      margin-top: 28px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 14px;
+      color: #485565;
+      margin-bottom: 16px;
+    }
+    /* 精装封面的硫酸纸腰封 */
+    [data-look='band'] .face {
+      background: linear-gradient(90deg, #a9b2cb, #e4e7f3 6%, #ced6ed 10%, #e9edf7 12%);
+      border-radius: 3% 7% 7% 3%;
+      border: 1px solid #adb7d0;
+    }
+    [data-look='band'] .pdf .face {
+      background: linear-gradient(95deg, #354052, #1b2842 12%, #2b3652);
+      border-color: #37425c;
+    }
+    [data-look='band'] .word {
+      top: 12%;
+      left: 17%;
+      font:
+        700 24cqw/1 Georgia,
+        serif;
+      color: #233253;
+    }
+    [data-look='band'] .pdf .word {
+      color: #edf1ff;
+    }
+    [data-look='band'] .art {
+      inset: 46% 0 0;
+      opacity: 1;
+      background:
+        radial-gradient(ellipse at 74% 53%, #9cf2f5, transparent 48%),
+        linear-gradient(116deg, #5967bf, #a7a4ec 55%, #5c869c);
+    }
+    [data-look='band'] .pdf .art {
+      background:
+        radial-gradient(ellipse at 28% 53%, #ffafb9, transparent 48%),
+        linear-gradient(115deg, #7356b7, #986280 60%, #314a79);
+    }
+    [data-look='band'] .mark {
+      inset: 45% 0 -12%;
+      border-top: 1px solid #ffffffe0;
+      background: linear-gradient(115deg, #f5f7ffda, #e9edfacf 60%, #ffffffb3);
+      backdrop-filter: blur(4px);
+      transform: translateY(calc(var(--active) * 21%));
+      opacity: calc(1 - var(--active) * 0.3);
+    }
+    [data-look='band'] .face:after {
+      left: 18%;
+      top: 36%;
+      width: 48%;
+      height: 1px;
+      background: currentColor;
+      color: #8091ad;
+    }
+
+    /* 齿孔、印刷网点与扫光 */
+    [data-look='stamp'] .cover {
+      transform: translateY(calc(-4% * var(--active))) rotate(calc(3deg * var(--active)));
+      transition: transform 0.45s;
+    }
+    [data-look='stamp'] .face {
+      background: #fdfcf5;
+      --perfs:
+        radial-gradient(circle at 50% 0, transparent 1.7cqw, #000 2.2cqw) top / 9cqw 52% repeat-x,
+        radial-gradient(circle at 50% 100%, transparent 1.7cqw, #000 2.2cqw) bottom / 9cqw 52% repeat-x;
+      mask: var(--perfs);
+      clip-path: inset(0 round 1%);
+    }
+    [data-look='stamp'] .art {
+      inset: 6%;
+      opacity: 1;
+      background:
+        radial-gradient(#e6f7fa55 0.55px, transparent 0.85px) 0 0/2.5px 2.5px,
+        repeating-radial-gradient(ellipse at 115% 110%, #275477 0 6%, #86b7c1 7% 10%, #31617c 11% 12%);
+    }
+    [data-look='stamp'] .pdf .art {
+      background:
+        radial-gradient(#fef4ff66 0.55px, transparent 0.85px) 0 0/2.5px 2.5px,
+        repeating-radial-gradient(ellipse at -12% 108%, #56436e 0 6%, #ab93c0 7% 10%, #67537b 11% 12%);
+    }
+    [data-look='stamp'] .word {
+      top: 12%;
+      left: 13%;
+      color: white;
+      background: #254963;
+      padding: 3%;
+      font:
+        normal 18cqw/1 Georgia,
+        serif;
+    }
+    [data-look='stamp'] .pdf .word {
+      background: #534269;
+    }
+    [data-look='stamp'] .mark {
+      z-index: 3;
+      inset: 0 -45%;
+      background: linear-gradient(118deg, transparent 38%, #fff7 48%, transparent 59%);
+      transform: translateX(calc(-85% + 170% * var(--active)));
+      transition: transform 0.8s;
+    }
+
+    /* 磨玻璃上的凸镜，彩色环留在镜片边缘 */
+    [data-look='lens'] .face {
+      border-radius: 16%;
+      border: 1px solid #fff;
+      background:
+        radial-gradient(ellipse at 0 20%, #c1f1ed, transparent 44%),
+        radial-gradient(ellipse at 110% 75%, #d9cff8, transparent 42%), linear-gradient(145deg, #edf2fb, #e4e9ed);
+      box-shadow: inset 0 0 3px #8ba0b888;
+    }
+    [data-look='lens'] .pdf .face {
+      background:
+        radial-gradient(ellipse at 90% 0%, #d6cef2, transparent 45%),
+        linear-gradient(130deg, #ced9e6, #ebedf8 65%, #c6dfed);
+    }
+    [data-look='lens'] .art,
+    [data-look='lens'] .mark {
+      inset: 17% auto auto 19%;
+      width: 62%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      transform: scale(calc(1 + var(--active) * 0.09));
+    }
+    [data-look='lens'] .art {
+      background: conic-gradient(#aef4ef, #839fff, #ecc2f7, #ffe6ab, #aef4ef);
+      box-shadow: 0 0 5px #8cbadc;
+      border: 1px solid #fbffff;
+    }
+    [data-look='lens'] .mark {
+      width: 56%;
+      left: 22%;
+      top: 19.4%;
+      background:
+        radial-gradient(ellipse at 35% 16%, #ffffffcf, transparent 34%),
+        radial-gradient(ellipse at 72% 82%, #e8f8ff, #9eadc4 65%, #61788d);
+      box-shadow:
+        0 1px 2px #35476144,
+        inset 0 0 2px #fffd;
+    }
+    [data-look='lens'] .word {
+      bottom: 9%;
+      width: 100%;
+      text-align: center;
+      color: #3d5066;
+      font-size: 15cqw;
+      letter-spacing: 0.03em;
+    }
+
+    /* 即影卡内芯和保护袋共用透视原点，分别响应指针。 */
+    [data-look='sleeve'] .cover {
+      perspective: 380px;
+    }
+    [data-look='sleeve'] .face {
+      overflow: visible;
+    }
+    [data-look='sleeve'] .art {
+      inset: 5% 9% 9%;
+      opacity: 1;
+      border: 5cqw solid #fff;
+      border-bottom-width: 12cqw;
+      border-radius: 3%;
+      background:
+        radial-gradient(ellipse at 76% 28%, #f8bbad 0 10%, transparent 11%),
+        linear-gradient(153deg, transparent 55%, #5869a2 56% 70%, #343c6d 71%),
+        linear-gradient(130deg, #a9ccde, #e6d6eb);
+      box-shadow: 0 1px 4px #10234530;
+      transform: translateY(calc(-13% * var(--active))) rotateY(calc(var(--x, 0) * -10deg))
+        rotateX(calc(var(--y, 0) * 8deg)) rotate(calc(-3deg * var(--active)));
+    }
+    [data-look='sleeve'] .pdf .art {
+      background:
+        radial-gradient(ellipse at 33% 34%, #f9e8bd 0 12%, transparent 13%),
+        linear-gradient(23deg, #548580 28%, transparent 29%), linear-gradient(145deg, #abc5cb 56%, #548a98 57%);
+    }
+    [data-look='sleeve'] .mark {
+      inset: 23% 0 0;
+      border-radius: 4% 4% 9% 9%;
+      border: 1px solid #ffffffe8;
+      background: linear-gradient(115deg, #f5faffc9, #f5faff75 56%, #e2ecf5b5);
+      backdrop-filter: blur(2px);
+      box-shadow: inset 0 -1px 2px #657e9644;
+      transform: rotateY(calc(var(--x, 0) * 9deg)) rotateX(calc(var(--y, 0) * -7deg));
+    }
+    [data-look='sleeve'] .pdf .mark {
+      background: linear-gradient(115deg, #192432bb, #1a24397d 56%, #202d40d4);
+      border-color: #586071;
+    }
+    [data-look='sleeve'] .word {
+      bottom: 8%;
+      left: 10%;
+      font-size: 15cqw;
+      color: #283b4c;
+      letter-spacing: 0.02em;
+    }
+    [data-look='sleeve'] .pdf .word {
+      color: #fff;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sample .cover,
+      .sample .cover *,
+      .sample .cover:before,
+      .sample .cover:after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+    select {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #cdd6e3;
+      border-radius: 6px;
+      padding: 5px;
+      background: white;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .art,
+      .mark {
+        transition: none;
+      }
+    }
+    @media (max-width: 760px) {
+      .stage {
+        grid-template-columns: 1fr;
+      }
+      .direction {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+      }
+      .pair {
+        padding: 4px;
+      }
+      .spec {
+        --size: 48px;
+        gap: 6px;
+      }
+    }
+    .caption {
+      margin: 10px 0 29px;
+      min-height: 18px;
+    }
+    .section {
+      border-bottom: 1px solid #d7d9d1;
+      padding-bottom: 13px;
+      flex-wrap: wrap;
+    }
+    .section h2 {
+      font-size: 16px;
+      margin: 0;
+    }
+    .toolbar {
+      font-size: 12px;
+      gap: 9px;
+    }
+    input {
+      width: 90px;
+      accent-color: #454e42;
+    }
+    output {
+      min-width: 40px;
+      font-variant-numeric: tabular-nums;
+    }
+    .library {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 16px;
+      padding: 25px 0;
+      background-image: radial-gradient(#c9cec855 0.8px, transparent 0.9px);
+      background-size: 18px 18px;
+    }
+    .file {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      min-width: 0;
+    }
+    .file strong {
+      font-size: 13px;
+      font-weight: 550;
+      margin: 18px 0 4px;
+      max-width: 100%;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    .file time {
+      font-size: 11px;
+    }
+    @media (max-width: 700px) {
+      .library {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 400px) {
+      .library {
+        gap: 14px 4px;
+      }
+    }
+
+    :root {
+      --stock: #fcfaf4;
+      --ink: #272a36;
+      --sheet-back: #b8c1cc;
+      --sheet-middle: #d7dce2;
+      --binding: #808ba333;
+      --rest-shadow: #20324a24;
+      --lift-shadow: #20324a38;
+    }
+    :root[data-theme='dark'] {
+      color-scheme: dark;
+      --stock: #303441;
+      --ink: #f5f4f1;
+      --sheet-back: #596272;
+      --sheet-middle: #454d5d;
+      --binding: #e1e6fa26;
+      --rest-shadow: #0006;
+      --lift-shadow: #0009;
+    }
+    [data-theme='dark'] body {
+      background: #151820;
+      color: #e6eaf1;
+    }
+    [data-theme='dark'] .direction {
+      background: #20242d;
+      border-color: #363d4b;
+    }
+    [data-theme='dark'] :is(small, .caption, time, .direction p, summary) {
+      color: #b3bdcd;
+    }
+    [data-theme='dark'] :is(header, .section) {
+      border-color: #353b49;
+    }
+    [data-theme='dark'] select {
+      background: #292f3b;
+      color: #e6eaf1;
+      border-color: #535d70;
+    }
+    [data-theme='dark'] .library {
+      background-image: radial-gradient(#737f953a 0.8px, transparent 0.9px);
+    }
+    .paper-slot {
+      width: var(--size, 52px);
+      aspect-ratio: 52/66;
+      position: relative;
+    }
+    [data-look^='halo'] .note .face {
+      box-shadow: inset 3cqw 0 0 var(--binding);
+    }
+    [data-look^='halo'] .pdf:before {
+      background: var(--sheet-back);
+    }
+    [data-look^='halo'] .pdf:after {
+      background: var(--sheet-middle);
+    }
+    [data-look^='halo'] .cover {
+      transform-origin: 50% 65%;
+      filter: drop-shadow(1px 3px 2px var(--rest-shadow));
+      transition:
+        transform 0.42s cubic-bezier(0.18, 0.78, 0.2, 1),
+        filter 0.4s;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-look^='halo'] .cover {
+        transform: perspective(330px)
+          translate3d(calc(var(--x, 0) * 3px), calc(var(--active) * -7px + var(--y, 0) * 2px), 0)
+          rotateX(calc(var(--active) * 5deg - var(--y, 0) * 13deg)) rotateY(calc(var(--x, 0) * 16deg))
+          rotateZ(calc(var(--x, 0) * 3deg - var(--active) * 1deg));
+      }
+      [data-look^='halo'] .sample:focus-visible .cover {
+        filter: drop-shadow(2px 10px 6px var(--lift-shadow));
+      }
+    }
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      [data-look^='halo'] .sample:hover .cover {
+        filter: drop-shadow(2px 10px 6px var(--lift-shadow));
+        transition-duration: 0.18s, 0.35s;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-look^='halo'] .sample {
+        --active: 0;
+        --x: 0 !important;
+        --y: 0 !important;
+      }
+    }
+    .theme-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 28px 0 18px;
+    }
+    .theme-heading h1 {
+      margin: 0;
+    }
+    #custom-tag {
+      width: 36px;
+      height: 28px;
+      padding: 1px;
+    }
+
+    .featured {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .featured .direction {
+      background: var(--preview-board, #f4f6fa);
+      padding: 24px;
+    }
+    [data-theme='dark'] .featured {
+      --preview-board: #20242d;
+    }
+    .featured .pair {
+      padding: 34px 0 8px;
+    }
+    .featured .spec {
+      --size: clamp(65px, 7.8vw, 98px);
+    }
+    @media (max-width: 760px) {
+      .featured {
+        grid-template-columns: 1fr;
+      }
+      .featured .direction {
+        padding: 16px;
+        gap: 10px;
+      }
+      .featured .pair {
+        padding: 10px 0;
+      }
+      .featured .spec {
+        --size: clamp(48px, 9vw, 68px);
+      }
+    }
+    :is([data-look='halo-poster'], [data-look='halo-wrap']) .cover {
+      --core: var(--tag-sun, #509ceb);
+      --rim: var(--tag-sky, #ffac87);
+    }
+    :is([data-look='halo-poster'], [data-look='halo-wrap']) .pdf {
+      --core: var(--tag-sun, #ee405c);
+      --rim: var(--tag-sky, #ffb36d);
+    }
+    :is([data-look='halo-poster'], [data-look='halo-wrap']) .face {
+      border-radius: 13% / 10%;
+      border-color: color-mix(in srgb, var(--ink) 13%, transparent);
+    }
+    :is([data-look='halo-poster'], [data-look='halo-wrap']) .note .face {
+      box-shadow: inset 1px 1px 0 #ffffff24;
+    }
+    :is([data-look='halo-poster'], [data-look='halo-wrap']) .pdf:before,
+    :is([data-look='halo-poster'], [data-look='halo-wrap']) .pdf:after {
+      border-radius: 13% / 10%;
+    }
+    :is([data-look='halo-poster'], [data-look='halo-wrap']) .art {
+      inset: 0 -26% -24%;
+      background: radial-gradient(
+        ellipse 59% 61% at 50% 100%,
+        var(--core) 18%,
+        color-mix(in srgb, var(--core) 78%, var(--rim)) 42%,
+        var(--rim) 63%,
+        transparent 95%
+      );
+    }
+    [data-look='halo-poster'] .word {
+      inset: 35% 0 auto;
+      text-align: center;
+      font:
+        500 32cqw/1 Georgia,
+        'Times New Roman',
+        serif;
+      letter-spacing: -0.05em;
+    }
+    [data-look='halo-poster'] .pdf .word {
+      font-weight: 700;
+      font-size: 29cqw;
+    }
+    [data-look='halo-poster'] .face:after {
+      top: 14%;
+      left: 14%;
+      width: 22%;
+      height: 2.4cqw;
+      border-radius: 1cqw;
+      opacity: 0.38;
+    }
+    [data-look='halo-poster'] .face:before {
+      content: '01';
+      top: 12%;
+      right: 13%;
+      font:
+        8cqw/1 ui-monospace,
+        monospace;
+      letter-spacing: 0.07em;
+      color: var(--ink);
+      opacity: 0.54;
+    }
+    [data-look='halo-poster'] .pdf .face:before {
+      content: 'DOC';
+    }
+    [data-look='halo-poster'] .mark {
+      background: radial-gradient(ellipse at 50% 102%, var(--core), transparent 41%);
+    }
+    [data-look='halo-wrap'] .word {
+      top: 10%;
+      left: 14%;
+      font:
+        bold 25cqw/1 Georgia,
+        serif;
+      letter-spacing: -0.045em;
+    }
+    [data-look='halo-wrap'] .pdf .word {
+      font-size: 21cqw;
+    }
+    [data-look='halo-wrap'] .face:before {
+      top: 15%;
+      right: 13%;
+      width: 6.5%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--core);
+    }
+    [data-look='halo-wrap'] .face:after {
+      top: 34%;
+      left: 14%;
+      width: 48%;
+      height: 12%;
+      opacity: 0.58;
+      background:
+        linear-gradient(var(--ink), var(--ink)) left top/100% 2cqw no-repeat,
+        linear-gradient(var(--ink), var(--ink)) left bottom/62% 2cqw no-repeat;
+    }
+    [data-look='halo-wrap'] .mark {
+      inset: 53% 0 -13%;
+      animation: none;
+      opacity: 1;
+      z-index: 1;
+      border-top: 1px solid color-mix(in srgb, var(--stock) 88%, white);
+      backdrop-filter: blur(3px);
+      background: linear-gradient(
+        120deg,
+        color-mix(in srgb, var(--stock) 76%, transparent),
+        color-mix(in srgb, var(--stock) 55%, transparent)
+      );
+      transform: translateY(calc(var(--active) * 13%));
+      box-shadow: 0 -1px 2px #23344714;
+    }
+    [data-look='halo-wrap'] .mark:before {
+      content: 'NOTE';
+      position: absolute;
+      top: 42%;
+      left: 14%;
+      color: var(--ink);
+      opacity: 0.72;
+      font:
+        8cqw/1 ui-monospace,
+        monospace;
+      letter-spacing: 0.08em;
+    }
+    [data-look='halo-wrap'] .pdf .mark:before {
+      content: 'ARCHIVE';
+    }
+    [data-look='halo-wrap'] .mark:after {
+      content: '';
+      position: absolute;
+      top: 53%;
+      right: 13%;
+      width: 16%;
+      height: 2.8cqw;
+      border-radius: 2cqw;
+      background: color-mix(in srgb, var(--core) 65%, var(--ink));
+    }
+
+    [data-look='halo-wrap'] .note .art {
+      opacity: 0;
+    }
+    [data-look='halo-wrap'] .sample[data-tagged] .note .art {
+      opacity: 1;
+    }
+    [data-look='halo-wrap'] .mark {
+      background: color-mix(in srgb, var(--stock) 19%, transparent);
+      transform-origin: 50% 0;
+      transform: translateY(calc(var(--active) * 7% + var(--y, 0) * 1%)) skewY(calc(var(--x, 0) * 1.7deg));
+      transition: transform 560ms cubic-bezier(0.18, 0.73, 0.26, 1);
+    }
+
+    .sleeve-layer,
+    [data-look='halo-wrap'] .face .mark {
+      display: none;
+    }
+    [data-look='halo-wrap'] .cover {
+      --glint: #ffffffbf;
+      --glass-tint: #c5daeb50;
+      transform-style: preserve-3d;
+    }
+    [data-theme='dark'] [data-look='halo-wrap'] .cover {
+      --glint: #e0f2ff47;
+      --glass-tint: #8dadca30;
+    }
+    [data-look='halo-wrap'] .sample .cover {
+      filter: none;
+    }
+    [data-look='halo-wrap'] .cover:before {
+      content: '';
+      inset: 1% 0 0;
+      border-radius: 13% / 10%;
+      background: var(--sheet-middle);
+      transform: translateZ(-3px);
+      box-shadow: 0 3px 7px var(--rest-shadow);
+    }
+    [data-look='halo-wrap'] .pdf:after {
+      transform: translateZ(-2px) rotate(calc(2deg + var(--active) * 3deg));
+    }
+    [data-look='halo-wrap'] .sleeve-layer {
+      display: block;
+      inset: 53% 0 0;
+      border-radius: 1px 1px 13cqw 13cqw;
+      border: 1px solid var(--binding);
+      border-top-color: var(--glint);
+      background:
+        linear-gradient(118deg, var(--glint) -24%, transparent 42%, var(--glass-tint) 74%, var(--glint) 143%),
+        linear-gradient(0deg, var(--glass-tint), transparent);
+      background-size:
+        145% 100%,
+        100% 100%;
+      backdrop-filter: blur(2px) saturate(1.16);
+      box-shadow:
+        inset 1px 0 1px var(--glint),
+        0 1px 2px var(--rest-shadow);
+      transform: translateZ(1px);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-look='halo-wrap'] .sample .cover {
+        transform: perspective(340px) translateY(calc(var(--active) * -6px)) rotateX(calc(var(--y, 0) * -8deg))
+          rotateY(calc(var(--x, 0) * 12deg)) rotateZ(calc(var(--x, 0) * 1.4deg));
+        transition: transform 330ms cubic-bezier(0.2, 0.72, 0.23, 1);
+      }
+      [data-look='halo-wrap'] .sleeve-layer {
+        transform: translate3d(0, calc(var(--active) * 1.3px), calc(1px + var(--active) * 4px));
+        background-position:
+          calc(50% + var(--x, 0) * 40%) center,
+          center;
+        transition:
+          transform 0.5s,
+          background-position 0.45s;
+      }
+      [data-look='halo-wrap'] .cover:before {
+        box-shadow: calc(var(--x, 0) * -2px) calc(3px + var(--active) * 5px) calc(6px + var(--active) * 3px)
+          var(--lift-shadow);
+      }
+      [data-look='halo-wrap'] .art {
+        transform: translate(calc(var(--x, 0) * 2%), calc(var(--active) * -5% + var(--y, 0) * 1%));
+        transition: transform 640ms cubic-bezier(0.18, 0.73, 0.26, 1);
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b>知境 · Knowra</b
+      ><label class="toolbar"
+        >预览主题
+        <select id="theme">
+          <option value="system">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select></label
+      >
+    </header>
+    <div class="theme-heading">
+      <h1>画报与腰封</h1>
+      <div class="toolbar">
+        <label
+          >标签色
+          <select id="tag">
+            <option value="neutral">无标签 / 中性</option>
+            <option value="files">按示例文件</option>
+            <option value="blue">蓝</option>
+            <option value="green">绿</option>
+            <option value="orange">橙</option>
+            <option value="red">红</option>
+            <option value="violet">紫</option>
+            <option value="custom">自定义</option>
+          </select></label
+        ><input id="custom-tag" type="color" aria-label="自定义标签颜色" value="#809cff" hidden />
+      </div>
+    </div>
+    <div class="stage featured"></div>
+    <p class="caption">将鼠标移到文件上，或用 Tab 键聚焦，查看纸页浮起的效果。移动鼠标，纸页会向指针所在的一侧倾斜。</p>
+    <div class="section">
+      <h2>近 30 天</h2>
+      <label class="toolbar"
+        >资料库方案
+        <select id="look"></select
+      ></label>
+      <label class="toolbar">图标宽度 <input type="range" min="32" max="80" value="52" /><output>52 px</output></label>
+    </div>
+    <div class="library"></div>
+    <details>
+      <summary>日晕纸刊系列（7 套）</summary>
+      <div class="stage editions"></div>
+    </details>
+    <details>
+      <summary>此前的其他方案（8 套）</summary>
+      <div class="stage archive"></div>
+    </details>
+  </main>
+  <script>
+    const files = [
+      ['Transformer', '11/21 12:37'],
+      ['知识点', '11/21 12:24'],
+      ['你好', '11/14 23:58'],
+      ['2023_ICLR_HowMuchDataAugWorth', '11/13 20:56', 1],
+      ['示例PDF · 摘录', '11/8 22:53'],
+      ['英文文献阅读', '11/4 16:29']
+    ];
+
+    function cover(pdf) {
+      return `<div class="paper-slot" aria-hidden="true"><div class="cover ${pdf ? 'pdf' : 'note'}"><div class="face"><div class="art"></div><div class="mark"></div><span class="word">${pdf ? 'PDF' : 'Aa'}</span></div><span class="mark sleeve-layer"></span></div></div>`;
+    }
+
+    const looks = [
+      ['halo-poster', '纯粹画报', '居中字标留在纸白处，底部的双色光晕随指针上涌。'],
+      ['halo-wrap', '硫酸纸腰封 · 精修版', '上半页印字清晰，半透腰封下滑时露出更浓的色边。'],
+      ['halo-italic', '日晕纸刊 · 斜体版', '原版的底部双色光晕，搭配双墨叠印的大号衬线斜体。'],
+      ['halo', '日晕纸刊 · 原版', '下缘双色弥散，PDF 叠页向右展开。'],
+      ['halo-horizon', '晨光地平线', '居中字标下方，杏色与浅蓝沿水平线上涌。'],
+      ['halo-eclipse', '薄蚀', '一圈逆光从上缘落入，刊名沉到底部。'],
+      ['halo-spine', '侧光书脊', '青蓝侧光从装订边透入，叠页平行错开。'],
+      ['halo-duo', '双墨叠印', '杏粉与蓝紫从两侧靠近，在斜体字标下交汇。'],
+      ['halo-window', '日光小样', '细框收住彩色光斑，字标像画幅下的题签。'],
+      ['core', '雾玻彩芯', '内页从重磨砂封套里轻轻抽出。'],
+      ['band', '硫酸纸腰封', '腰封下移，显出藏在纸下的颜色。'],
+      ['stamp', '邮票档案卡', '齿孔印面微微浮起，一道斜光掠过弧纹。'],
+      ['lens', '光学棱镜', '镜片轻轻放大，边缘散出细窄的虹光。'],
+      ['sleeve', '拍立得插袋', '内卡向上探出，与保护袋错向倾斜。'],
+      ['index', '冰透索引', '两层错开的透蓝薄片，光从夹层里透出。'],
+      ['orbit', '午夜月相', '深靛封面嵌入一弯月牙，悬停时沿弧显色。'],
+      ['edge', '折光书口', '白色封面留一道色边，悬停时斜向展开。']
+    ];
+    for (const stage of document.querySelectorAll('.stage')) {
+      stage.innerHTML = looks
+        .filter(([id]) => {
+          const featured = id === 'halo-poster' || id === 'halo-wrap';
+          if (stage.classList.contains('featured')) return featured;
+          return stage.classList.contains('editions') ? id.startsWith('halo') && !featured : !id.startsWith('halo');
+        })
+        .map(
+          ([id, title, detail]) =>
+            `<section class="direction" data-look="${id}"><div><h2>${title}</h2><p>${detail}</p></div><div class="pair">${['笔记', 'PDF'].map((label, i) => `<div class="spec sample" tabindex="0" role="img" aria-label="${title}，${label}">${cover(Boolean(i))}<small>${label}</small></div>`).join('')}</div></section>`
+        )
+        .join('');
+    }
+    const theme = document.querySelector('#theme');
+    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function applyTheme() {
+      document.documentElement.dataset.theme =
+        theme.value === 'system' ? (systemTheme.matches ? 'dark' : 'light') : theme.value;
+    }
+    theme.addEventListener('change', applyTheme);
+    systemTheme.addEventListener('change', applyTheme);
+    applyTheme();
+    const picker = document.querySelector('#look');
+    for (const [id, title] of looks) picker.add(new Option(title, id));
+    const library = document.querySelector('.library'),
+      range = document.querySelector('input[type=range]');
+    picker.onchange = () => {
+      library.dataset.look = picker.value;
+    };
+    picker.onchange();
+    library.innerHTML = files
+      .map(
+        ([name, time, pdf]) =>
+          `<div class="file sample" tabindex="0" role="group" aria-label="${pdf ? 'PDF' : '笔记'}，${name}">${cover(Boolean(pdf))}<strong>${name}</strong><time>${time}</time></div>`
+      )
+      .join('');
+
+    // 色对取自 NotesIndexArt 的标签光晕。每个样本由它的首个标签着色。
+    const tagPairs = {
+      blue: ['#2563eb', '#67e8f9'],
+      green: ['#16a34a', '#fde047'],
+      orange: ['#ea580c', '#fcd34d'],
+      red: ['#e11d48', '#fda4af'],
+      violet: ['#9333ea', '#f472b6']
+    };
+    const fileTags = [['blue', 'violet'], ['green'], [], ['violet'], ['orange'], ['red']];
+    const tagPicker = document.querySelector('#tag');
+    const customTag = document.querySelector('#custom-tag');
+    function updateTagPreview() {
+      const mode = tagPicker.value;
+      customTag.hidden = mode !== 'custom';
+      for (const sample of document.querySelectorAll('.stage:not(.archive) .sample,.library .sample')) {
+        const fileIndex = sample.closest('.library')
+          ? Array.from(library.children).indexOf(sample)
+          : sample.querySelector('.pdf')
+            ? 3
+            : 0;
+        const tag = mode === 'files' ? fileTags[fileIndex][0] : mode;
+        const pair =
+          tag === 'custom' ? [customTag.value, `color-mix(in srgb, ${customTag.value} 42%, #ffbe98)`] : tagPairs[tag];
+        sample.toggleAttribute('data-tagged', Boolean(pair));
+        for (const [index, property] of ['--tag-sun', '--tag-sky'].entries()) {
+          if (pair) sample.style.setProperty(property, pair[index]);
+          else sample.style.removeProperty(property);
+        }
+      }
+    }
+    tagPicker.addEventListener('change', updateTagPreview);
+    customTag.addEventListener('input', updateTagPreview);
+    updateTagPreview();
+    // 追光和视差均以图标中心为原点，文件名区域的偏移限制在同一范围内。
+    for (const sample of document.querySelectorAll('.sample')) {
+      sample.addEventListener('pointermove', event => {
+        if (
+          reducedMotion.matches ||
+          event.pointerType === 'touch' ||
+          !sample.closest('[data-look^="halo"],[data-look="sleeve"]')
+        )
+          return;
+        const bounds = sample.querySelector('.paper-slot').getBoundingClientRect();
+        const offset = (distance, size) => Math.max(-1, Math.min(1, (2 * distance) / size - 1));
+        sample.style.setProperty('--x', offset(event.clientX - bounds.left, bounds.width));
+        sample.style.setProperty('--y', offset(event.clientY - bounds.top, bounds.height));
+      });
+      sample.addEventListener('pointerleave', () => {
+        sample.style.removeProperty('--x');
+        sample.style.removeProperty('--y');
+      });
+    }
+    function resize() {
+      library.style.setProperty('--size', range.value + 'px');
+      document.querySelector('output').textContent = range.value + ' px';
+    }
+    range.oninput = resize;
+    resize();
+  </script>
+</html>

@@ -27,6 +27,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('浮层材质设置', () => {
+  it('默认使用硫酸纸腰封并保存所选图标样式', async () => {
+    render(<SettingsSurface />);
+    expect(screen.getByRole('button', { name: '硫酸纸腰封' })).toHaveAttribute('aria-pressed', 'true');
+    for (const [name, style] of [
+      ['硫酸纸腰封 V2', 'wrap-v2'],
+      ['纯粹画报', 'poster'],
+      ['日晕纸刊 · 斜体版', 'italic'],
+      ['硫酸纸腰封', 'wrap']
+    ]) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+      expect(JSON.parse(localStorage.getItem(NOTES_INDEX_APPEARANCE_KEY)!)).toMatchObject({ fileIconStyle: style });
+    }
+  });
   it('切换后保存，并让菜单及子菜单 portal 复用当前材质与明暗模式', async () => {
     const user = userEvent.setup();
     const { container } = render(<SettingsSurface />);
@@ -168,4 +182,33 @@ it('功能页面质感切换后即时保存并在重新挂载后保留', async (
   cleanup();
   render(<SettingsSurface />);
   expect(screen.getByRole('button', { name: '经典平面' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('工作台布局预设可一键切换全高三岛与连体贴边，自定义组合时取消预设高亮', async () => {
+  const user = userEvent.setup();
+  render(<SettingsSurface />);
+  const threeIslandBtn = screen.getByRole('button', { name: '全高三岛' });
+  const dockedPresetBtn = screen.getByRole('button', { name: '连体贴边' });
+  expect(threeIslandBtn).toHaveAttribute('aria-pressed', 'false');
+  expect(dockedPresetBtn).toHaveAttribute('aria-pressed', 'false');
+
+  await user.click(threeIslandBtn);
+  expect(threeIslandBtn).toHaveAttribute('aria-pressed', 'true');
+  expect(JSON.parse(localStorage.getItem(NOTES_INDEX_APPEARANCE_KEY)!)).toMatchObject({
+    sidebarCard: true,
+    sidebarRounded: true,
+    inspectorStyle: 'float'
+  });
+
+  await user.click(screen.getByRole('button', { name: '贴边分栏' }));
+  expect(threeIslandBtn).toHaveAttribute('aria-pressed', 'false');
+  expect(dockedPresetBtn).toHaveAttribute('aria-pressed', 'false');
+
+  await user.click(dockedPresetBtn);
+  expect(dockedPresetBtn).toHaveAttribute('aria-pressed', 'true');
+  expect(JSON.parse(localStorage.getItem(NOTES_INDEX_APPEARANCE_KEY)!)).toMatchObject({
+    sidebarCard: false,
+    sidebarRounded: false,
+    inspectorStyle: 'docked'
+  });
 });

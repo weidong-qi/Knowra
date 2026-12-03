@@ -8,6 +8,7 @@ export interface NotesIndexAppearance {
   dialogStyle: DialogStyle;
   inspectorStyle: InspectorStyle;
   stageStyle: StageStyle;
+  fileIconStyle: FileIconStyle;
   accentColor: AccentColor;
   topbarColorLight: string | null;
   topbarColorDark: string | null;
@@ -22,7 +23,21 @@ export interface NotesIndexAppearance {
   sidebarBorder: boolean;
 }
 
-export const ACCENT_COLORS = ['ink', 'orange'] as const;
+export const FILE_ICON_STYLES = ['wrap', 'wrap-v2', 'poster', 'italic'] as const;
+export type FileIconStyle = (typeof FILE_ICON_STYLES)[number];
+
+export const ACCENT_COLORS = [
+  'ink',
+  'orange',
+  'cobalt',
+  'tangerine',
+  'violet',
+  'emerald',
+  'raspberry',
+  'azure',
+  'aura',
+  'nebula'
+] as const;
 export type AccentColor = (typeof ACCENT_COLORS)[number];
 
 /** 对话框面板外观：浮起卡片、内嵌托盘。 */
@@ -47,6 +62,7 @@ export const DEFAULT_NOTES_INDEX_APPEARANCE: Readonly<NotesIndexAppearance> = {
   dialogStyle: 'float',
   inspectorStyle: 'float',
   stageStyle: 'soft',
+  fileIconStyle: 'wrap',
   accentColor: 'ink',
   topbarColorLight: null,
   topbarColorDark: null,
@@ -85,6 +101,9 @@ export function parseNotesIndexAppearance(value: unknown): NotesIndexAppearance 
     stageStyle: STAGE_STYLES.includes(candidate.stageStyle as StageStyle)
       ? (candidate.stageStyle as StageStyle)
       : 'soft',
+    fileIconStyle: FILE_ICON_STYLES.includes(candidate.fileIconStyle as FileIconStyle)
+      ? (candidate.fileIconStyle as FileIconStyle)
+      : DEFAULT_NOTES_INDEX_APPEARANCE.fileIconStyle,
     accentColor: ACCENT_COLORS.includes(candidate.accentColor as AccentColor)
       ? (candidate.accentColor as AccentColor)
       : 'ink',

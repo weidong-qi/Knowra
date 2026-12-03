@@ -621,389 +621,394 @@ export function PdfReaderView({
       }}
     >
       <style>{pdfViewerCss}</style>
-      {titlebar.host ? createPortal(tabs, titlebar.host) : tabs}
-      <div
-        className={`${styles.feedback} ${session.error || error || viewer.error ? '' : styles.feedbackQuiet}`}
-        role="status"
-      >
-        {session.busy
-          ? '正在保存标注…'
-          : session.drafts.size
-            ? '有未保存标注'
-            : loaded
-              ? '标注已保存'
-              : '正在加载标注…'}
-        {session.error || error || viewer.error ? (
-          <>
-            <span role="alert">{session.error || error || viewer.error}</span>
-            {session.errorCode === 'PDF_ANNOTATION_CONFLICT' ? (
-              <Button size="mini" isDisabled={!canWrite} onPress={() => void reviewConflict()}>
-                核对最新标注
-              </Button>
-            ) : null}
-            {session.drafts.size ? (
+      {titlebar.host ? createPortal(tabs, titlebar.host) : null}
+      <div className={styles.workspace} data-panel-open={panel || undefined}>
+        <div className={styles.mainIsland}>
+          {!titlebar.host ? tabs : null}
+          <div
+            className={`${styles.feedback} ${session.error || error || viewer.error ? '' : styles.feedbackQuiet}`}
+            role="status"
+          >
+            {session.busy
+              ? '正在保存标注…'
+              : session.drafts.size
+                ? '有未保存标注'
+                : loaded
+                  ? '标注已保存'
+                  : '正在加载标注…'}
+            {session.error || error || viewer.error ? (
               <>
-                <Button size="mini" onPress={() => void flush()}>
-                  重试保存
-                </Button>
-                <Button
-                  size="mini"
-                  variant="ghost"
-                  onPress={() =>
-                    downloadTextFile(
-                      `${note.title}.PDF未保存标注.json`,
-                      JSON.stringify(
-                        { version: 1, sha256: source.sha256, drafts: [...session.drafts.values()] },
-                        null,
-                        2
-                      ),
-                      'application/json'
-                    )
-                  }
-                >
-                  导出未保存草稿
-                </Button>
+                <span role="alert">{session.error || error || viewer.error}</span>
+                {session.errorCode === 'PDF_ANNOTATION_CONFLICT' ? (
+                  <Button size="mini" isDisabled={!canWrite} onPress={() => void reviewConflict()}>
+                    核对最新标注
+                  </Button>
+                ) : null}
+                {session.drafts.size ? (
+                  <>
+                    <Button size="mini" onPress={() => void flush()}>
+                      重试保存
+                    </Button>
+                    <Button
+                      size="mini"
+                      variant="ghost"
+                      onPress={() =>
+                        downloadTextFile(
+                          `${note.title}.PDF未保存标注.json`,
+                          JSON.stringify(
+                            { version: 1, sha256: source.sha256, drafts: [...session.drafts.values()] },
+                            null,
+                            2
+                          ),
+                          'application/json'
+                        )
+                      }
+                    >
+                      导出未保存草稿
+                    </Button>
+                  </>
+                ) : null}
+                {viewer.error ? (
+                  <FileDropField
+                    label="恢复原 PDF"
+                    description="选择与原文件大小和校验值一致的 PDF。修订过的文件请重新导入为资料。"
+                    accept=".pdf,application/pdf"
+                    isDisabled={!canWrite}
+                    onSelect={files => {
+                      const file = files[0];
+                      if (file && canWrite)
+                        void pdfRequest(pdfFileUrl(source.attachmentId), {
+                          method: 'PUT',
+                          headers: { 'Content-Type': 'application/pdf' },
+                          body: file
+                        })
+                          .then(() => window.location.reload())
+                          .catch(reason => setError(String(reason)));
+                    }}
+                  />
+                ) : null}
               </>
             ) : null}
-            {viewer.error ? (
-              <FileDropField
-                label="恢复原 PDF"
-                description="选择与原文件大小和校验值一致的 PDF。修订过的文件请重新导入为资料。"
-                accept=".pdf,application/pdf"
-                isDisabled={!canWrite}
-                onSelect={files => {
-                  const file = files[0];
-                  if (file && canWrite)
-                    void pdfRequest(pdfFileUrl(source.attachmentId), {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/pdf' },
-                      body: file
-                    })
-                      .then(() => window.location.reload())
-                      .catch(reason => setError(String(reason)));
+          </div>
+          <div className={styles.stage}>
+            <PdfReaderToolbar
+              canUndo={history.canUndo}
+              canRedo={history.canRedo}
+              onUndo={() => void moveHistory()}
+              onRedo={() => void moveHistory(true)}
+              note={note}
+              viewer={viewer}
+              canWrite={canWrite}
+              editable={editable}
+              loaded={loaded}
+              panel={panel && panelTab === 'marks'}
+              outlineOpen={panel && panelTab === 'outline'}
+              tool={tool}
+              onBack={returnToFolder}
+              onFavorite={async () => {
+                try {
+                  await store.setNoteFavorite(note.id, !note.favorite);
+                } catch (reason) {
+                  setError(String(reason));
+                }
+              }}
+              onOutline={() => {
+                setPanel(panel && panelTab === 'outline' ? false : true);
+                setPanelTab('outline');
+              }}
+              onDownload={downloadOriginal}
+              onExport={exportExcerpt}
+              onExtract={extractToNote}
+              onPanel={() => {
+                setPanel(panel && panelTab === 'marks' ? false : true);
+                setPanelTab('marks');
+              }}
+              onTool={next => {
+                setAnnotationPicker(null);
+                annotationPress.current = null;
+                setAnnotationAction(null);
+                setDictionary(null);
+                setTranslation(null);
+                setTool(next);
+                setPending(null);
+                setGhost(null);
+              }}
+            />
+            <div
+              ref={viewer.containerRef}
+              className={styles.viewport}
+              data-region-tool={tool === 'region' || undefined}
+              data-note-tool={tool === 'note' || undefined}
+              aria-label="PDF 页面"
+              tabIndex={0}
+              onPointerDown={pointerDown}
+              onPointerMove={event => {
+                if (noteDrag.update(event)) return;
+                if (drag.current) setGhost(dragSegment(event));
+              }}
+              onLostPointerCapture={() => noteDrag.cancel()}
+              onPointerCancel={() => {
+                annotationPress.current = null;
+                noteDrag.cancel();
+                drag.current = null;
+                setGhost(null);
+              }}
+              onPointerUp={event => {
+                const press = annotationPress.current;
+                // 区域工具捕获指针后 target 会变成阅读容器，按松开坐标重新命中页面。
+                const hitTarget = document.elementFromPoint?.(event.clientX, event.clientY) ?? event.target;
+                annotationPress.current = null;
+                // 必须先结束便签拖动；移动过的图标不能被当作重叠位置的单击。
+                const move = noteDrag.finish(event);
+                if (move && !move.clicked) {
+                  skipTextMouseUp.current = true;
+                  return;
+                }
+                if (
+                  press &&
+                  press.pointerId === event.pointerId &&
+                  Math.hypot(event.clientX - press.x, event.clientY - press.y) < 4 &&
+                  hitTarget instanceof Element &&
+                  (move?.clicked || tool === 'region' || window.getSelection()?.isCollapsed !== false)
+                ) {
+                  const ids = pdfAnnotationsAtPoint(hitTarget, event.clientX, event.clientY).filter(
+                    id => press.ids.includes(id) && items.some(item => item.id === id)
+                  );
+                  if (ids.length) {
+                    skipTextMouseUp.current = true;
+                    drag.current = null;
+                    setGhost(null);
+                    syncScrollPosition(event.currentTarget);
+                    setPending(null);
+                    pickAnnotation(ids, { x: event.clientX, y: event.clientY + 12 }, press.selectedBefore);
+                    return;
+                  }
+                }
+                if (move) {
+                  skipTextMouseUp.current = true;
+                  return;
+                }
+                if (drag.current) {
+                  const segment = dragSegment(event);
+                  drag.current = null;
+                  setGhost(segment);
+                  if (segment)
+                    setPending({
+                      value: { type: 'region', segments: [segment], quoteText: '' },
+                      anchor: { x: event.clientX, top: event.clientY, bottom: event.clientY }
+                    });
+                }
+              }}
+              onContextMenu={event => {
+                const target = event.target;
+                if (!(target instanceof Element)) return;
+                const ids =
+                  event.clientX === 0 && event.clientY === 0 && selected
+                    ? [selected]
+                    : pdfAnnotationsAtPoint(target, event.clientX, event.clientY);
+                if (!ids.length) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setPending(null);
+                setDictionary(null);
+                setTranslation(null);
+                pickAnnotation(ids, { x: event.clientX, y: event.clientY }, selected, 'edit');
+              }}
+              onMouseUp={() => {
+                if (skipTextMouseUp.current) {
+                  skipTextMouseUp.current = false;
+                  return;
+                }
+                if (tool !== 'text' || !viewer.viewerRef.current) return;
+                const value = readPdfSelection(viewer.viewerRef.current, viewer.containerRef.current!);
+                const anchor = value && textAnchor();
+                setPending(value && anchor ? { value, anchor } : null);
+                if (!value) setGhost(null);
+              }}
+              onDoubleClick={event => {
+                if (
+                  tool !== 'text' ||
+                  !viewer.viewerRef.current ||
+                  !(event.target instanceof Element) ||
+                  !event.target.closest('.textLayer')
+                )
+                  return;
+                const value = readPdfSelection(viewer.viewerRef.current, viewer.containerRef.current!);
+                const anchor = value && textAnchor();
+                if (!value || !anchor || !normalizeDictionaryWord(value.quoteText)) return;
+                setAnnotationPicker(null);
+                setAnnotationAction(null);
+                setPending(null);
+                setTranslation(null);
+                setDictionary({ value, anchor });
+              }}
+              onScroll={event => {
+                noteDrag.refresh();
+                // 布局调整的 scroll 事件可能晚于标注点击派发；当前位置没变时，浮层仍有效。
+                if (!syncScrollPosition(event.currentTarget)) return;
+                setAnnotationPicker(null);
+                setAnnotationAction(null);
+                setDictionary(null);
+                setTranslation(null);
+                // 文字选区随滚动重新定位；框选的位置无法回算，滚动即收起。
+                setPending(current => {
+                  if (!current) return current;
+                  if (current.value.type === 'region') {
+                    setGhost(null);
+                    return null;
+                  }
+                  const anchor = textAnchor();
+                  return anchor ? { ...current, anchor } : null;
+                });
+              }}
+            >
+              <div className="pdfViewer" />
+            </div>
+            <PdfPageBar viewer={viewer} />
+            <PdfAnnotationTooltip
+              containerRef={viewer.containerRef}
+              items={items}
+              enabled={tool === 'text' && !pending && !dictionary && !translation && !noteMove && !annotationPicker}
+              revision={viewer.revision}
+              excludedIds={[commentEditor?.id, annotationAction?.id].filter((id): id is string => Boolean(id))}
+            />
+            {annotationPicker && pickerItems.length ? (
+              <PdfAnnotationPicker
+                items={pickerItems}
+                point={annotationPicker}
+                onPick={id => activateAnnotation(id, annotationPicker, annotationPicker.intent)}
+                onClose={() => {
+                  setAnnotationPicker(null);
+                  viewer.containerRef.current?.focus({ preventScroll: true });
                 }}
               />
             ) : null}
-          </>
-        ) : null}
-      </div>
-      <div className={styles.workspace} data-panel-open={panel || undefined}>
-        <div className={styles.stage}>
-          <PdfReaderToolbar
-            canUndo={history.canUndo}
-            canRedo={history.canRedo}
-            onUndo={() => void moveHistory()}
-            onRedo={() => void moveHistory(true)}
-            note={note}
-            viewer={viewer}
-            canWrite={canWrite}
-            editable={editable}
-            loaded={loaded}
-            panel={panel && panelTab === 'marks'}
-            outlineOpen={panel && panelTab === 'outline'}
-            tool={tool}
-            onBack={returnToFolder}
-            onFavorite={async () => {
-              try {
-                await store.setNoteFavorite(note.id, !note.favorite);
-              } catch (reason) {
-                setError(String(reason));
-              }
-            }}
-            onOutline={() => {
-              setPanel(panel && panelTab === 'outline' ? false : true);
-              setPanelTab('outline');
-            }}
-            onDownload={downloadOriginal}
-            onExport={exportExcerpt}
-            onExtract={extractToNote}
-            onPanel={() => {
-              setPanel(panel && panelTab === 'marks' ? false : true);
-              setPanelTab('marks');
-            }}
-            onTool={next => {
-              setAnnotationPicker(null);
-              annotationPress.current = null;
-              setAnnotationAction(null);
-              setDictionary(null);
-              setTranslation(null);
-              setTool(next);
-              setPending(null);
-              setGhost(null);
-            }}
-          />
-          <div
-            ref={viewer.containerRef}
-            className={styles.viewport}
-            data-region-tool={tool === 'region' || undefined}
-            data-note-tool={tool === 'note' || undefined}
-            aria-label="PDF 页面"
-            tabIndex={0}
-            onPointerDown={pointerDown}
-            onPointerMove={event => {
-              if (noteDrag.update(event)) return;
-              if (drag.current) setGhost(dragSegment(event));
-            }}
-            onLostPointerCapture={() => noteDrag.cancel()}
-            onPointerCancel={() => {
-              annotationPress.current = null;
-              noteDrag.cancel();
-              drag.current = null;
-              setGhost(null);
-            }}
-            onPointerUp={event => {
-              const press = annotationPress.current;
-              // 区域工具捕获指针后 target 会变成阅读容器，按松开坐标重新命中页面。
-              const hitTarget = document.elementFromPoint?.(event.clientX, event.clientY) ?? event.target;
-              annotationPress.current = null;
-              // 必须先结束便签拖动；移动过的图标不能被当作重叠位置的单击。
-              const move = noteDrag.finish(event);
-              if (move && !move.clicked) {
-                skipTextMouseUp.current = true;
-                return;
-              }
-              if (
-                press &&
-                press.pointerId === event.pointerId &&
-                Math.hypot(event.clientX - press.x, event.clientY - press.y) < 4 &&
-                hitTarget instanceof Element &&
-                (move?.clicked || tool === 'region' || window.getSelection()?.isCollapsed !== false)
-              ) {
-                const ids = pdfAnnotationsAtPoint(hitTarget, event.clientX, event.clientY).filter(
-                  id => press.ids.includes(id) && items.some(item => item.id === id)
-                );
-                if (ids.length) {
-                  skipTextMouseUp.current = true;
-                  drag.current = null;
-                  setGhost(null);
-                  syncScrollPosition(event.currentTarget);
-                  setPending(null);
-                  pickAnnotation(ids, { x: event.clientX, y: event.clientY + 12 }, press.selectedBefore);
-                  return;
+            {actionItem && annotationAction ? (
+              <PdfAnnotationActions
+                item={actionItem}
+                point={annotationAction}
+                canWrite={editable}
+                boundaryElement={viewer.containerRef.current ?? undefined}
+                onEdit={() => {
+                  openComment(actionItem.id, true, annotationAction);
+                  setAnnotationAction(null);
+                }}
+                onClose={() => setAnnotationAction(null)}
+                onCopy={() => {
+                  void writeClipboardText(actionItem.quoteText)
+                    .then(copied => {
+                      if (copied) setAnnotationAction(null);
+                      else setError('复制失败，请重试或从标注面板选择原文复制。');
+                    })
+                    .catch(() => setError('复制失败，请重试或从标注面板选择原文复制。'));
+                }}
+                onKind={kind => {
+                  change(actionItem.id, { kind });
+                  setAnnotationAction(null);
+                }}
+                onDelete={() => {
+                  change(actionItem.id, {}, true);
+                  setSelected(null);
+                  setAnnotationAction(null);
+                }}
+              />
+            ) : null}
+            {editingItem && commentEditor ? (
+              <PdfCommentEditor
+                item={editingItem}
+                point={commentEditor}
+                boundaryRef={viewer.containerRef}
+                focusRequest={commentEditor.focusRequest}
+                revision={viewer.revision}
+                initialPointer={pointerPosition.current}
+                onPositionChange={moveComment}
+                canWrite={editable}
+                onChange={comment => change(editingItem.id, { comment })}
+                onDelete={
+                  editingItem.type === 'note'
+                    ? () => {
+                        change(editingItem.id, {}, true);
+                        setCommentEditor(null);
+                        if (selected === editingItem.id) setSelected(null);
+                      }
+                    : undefined
                 }
-              }
-              if (move) {
-                skipTextMouseUp.current = true;
-                return;
-              }
-              if (drag.current) {
-                const segment = dragSegment(event);
-                drag.current = null;
-                setGhost(segment);
-                if (segment)
-                  setPending({
-                    value: { type: 'region', segments: [segment], quoteText: '' },
-                    anchor: { x: event.clientX, top: event.clientY, bottom: event.clientY }
-                  });
-              }
-            }}
-            onContextMenu={event => {
-              const target = event.target;
-              if (!(target instanceof Element)) return;
-              const ids =
-                event.clientX === 0 && event.clientY === 0 && selected
-                  ? [selected]
-                  : pdfAnnotationsAtPoint(target, event.clientX, event.clientY);
-              if (!ids.length) return;
-              event.preventDefault();
-              event.stopPropagation();
-              setPending(null);
-              setDictionary(null);
-              setTranslation(null);
-              pickAnnotation(ids, { x: event.clientX, y: event.clientY }, selected, 'edit');
-            }}
-            onMouseUp={() => {
-              if (skipTextMouseUp.current) {
-                skipTextMouseUp.current = false;
-                return;
-              }
-              if (tool !== 'text' || !viewer.viewerRef.current) return;
-              const value = readPdfSelection(viewer.viewerRef.current, viewer.containerRef.current!);
-              const anchor = value && textAnchor();
-              setPending(value && anchor ? { value, anchor } : null);
-              if (!value) setGhost(null);
-            }}
-            onDoubleClick={event => {
-              if (
-                tool !== 'text' ||
-                !viewer.viewerRef.current ||
-                !(event.target instanceof Element) ||
-                !event.target.closest('.textLayer')
-              )
-                return;
-              const value = readPdfSelection(viewer.viewerRef.current, viewer.containerRef.current!);
-              const anchor = value && textAnchor();
-              if (!value || !anchor || !normalizeDictionaryWord(value.quoteText)) return;
-              setAnnotationPicker(null);
-              setAnnotationAction(null);
-              setPending(null);
-              setTranslation(null);
-              setDictionary({ value, anchor });
-            }}
-            onScroll={event => {
-              noteDrag.refresh();
-              // 布局调整的 scroll 事件可能晚于标注点击派发；当前位置没变时，浮层仍有效。
-              if (!syncScrollPosition(event.currentTarget)) return;
-              setAnnotationPicker(null);
-              setAnnotationAction(null);
-              setDictionary(null);
-              setTranslation(null);
-              // 文字选区随滚动重新定位；框选的位置无法回算，滚动即收起。
-              setPending(current => {
-                if (!current) return current;
-                if (current.value.type === 'region') {
-                  setGhost(null);
-                  return null;
+                onClose={() => setCommentEditor(null)}
+              />
+            ) : null}
+            {dictionary ? (
+              <PdfDictionaryPopover
+                text={dictionary.value.quoteText}
+                anchor={dictionary.anchor}
+                canSave={editable}
+                annotationControls={
+                  editable ? (
+                    <PdfSelectionBar
+                      inline
+                      anchor={dictionary.anchor}
+                      mode={textMode}
+                      onMode={setTextMode}
+                      selectedKind={annotationKind}
+                      onPick={setAnnotationKind}
+                    />
+                  ) : undefined
                 }
-                const anchor = textAnchor();
-                return anchor ? { ...current, anchor } : null;
-              });
-            }}
-          >
-            <div className="pdfViewer" />
+                onSave={comment => saveSelectionComment(dictionary, comment, annotationKind)}
+                onAnnotate={() => saveSelectionComment(dictionary, '', annotationKind)}
+                onClose={() => setDictionary(null)}
+              />
+            ) : null}
+            {translation ? (
+              <PdfTranslationPopover
+                text={translation.value.quoteText}
+                anchor={translation.anchor}
+                canSave={editable}
+                annotationControls={
+                  editable ? (
+                    <PdfSelectionBar
+                      inline
+                      anchor={translation.anchor}
+                      mode={textMode}
+                      onMode={setTextMode}
+                      selectedKind={annotationKind}
+                      onPick={setAnnotationKind}
+                    />
+                  ) : undefined
+                }
+                onSave={comment => saveSelectionComment(translation, comment, annotationKind)}
+                onClose={() => setTranslation(null)}
+              />
+            ) : null}
+            {pending && (editable || canLookup || canTranslate) ? (
+              <PdfSelectionBar
+                anchor={pending.anchor}
+                mode={isTextSelection ? textMode : undefined}
+                onMode={isTextSelection ? setTextMode : undefined}
+                canAnnotate={editable}
+                onLookup={
+                  canLookup
+                    ? () => {
+                        setDictionary(pending);
+                        setPending(null);
+                        setAnnotationAction(null);
+                      }
+                    : undefined
+                }
+                onTranslate={
+                  canTranslate
+                    ? () => {
+                        setTranslation(pending);
+                        setPending(null);
+                        setAnnotationAction(null);
+                      }
+                    : undefined
+                }
+                onPick={kind =>
+                  createMark(isTextSelection ? { ...pending.value, type: textMode } : pending.value, kind)
+                }
+              />
+            ) : null}
           </div>
-          <PdfPageBar viewer={viewer} />
-          <PdfAnnotationTooltip
-            containerRef={viewer.containerRef}
-            items={items}
-            enabled={tool === 'text' && !pending && !dictionary && !translation && !noteMove && !annotationPicker}
-            revision={viewer.revision}
-            excludedIds={[commentEditor?.id, annotationAction?.id].filter((id): id is string => Boolean(id))}
-          />
-          {annotationPicker && pickerItems.length ? (
-            <PdfAnnotationPicker
-              items={pickerItems}
-              point={annotationPicker}
-              onPick={id => activateAnnotation(id, annotationPicker, annotationPicker.intent)}
-              onClose={() => {
-                setAnnotationPicker(null);
-                viewer.containerRef.current?.focus({ preventScroll: true });
-              }}
-            />
-          ) : null}
-          {actionItem && annotationAction ? (
-            <PdfAnnotationActions
-              item={actionItem}
-              point={annotationAction}
-              canWrite={editable}
-              boundaryElement={viewer.containerRef.current ?? undefined}
-              onEdit={() => {
-                openComment(actionItem.id, true, annotationAction);
-                setAnnotationAction(null);
-              }}
-              onClose={() => setAnnotationAction(null)}
-              onCopy={() => {
-                void writeClipboardText(actionItem.quoteText)
-                  .then(copied => {
-                    if (copied) setAnnotationAction(null);
-                    else setError('复制失败，请重试或从标注面板选择原文复制。');
-                  })
-                  .catch(() => setError('复制失败，请重试或从标注面板选择原文复制。'));
-              }}
-              onKind={kind => {
-                change(actionItem.id, { kind });
-                setAnnotationAction(null);
-              }}
-              onDelete={() => {
-                change(actionItem.id, {}, true);
-                setSelected(null);
-                setAnnotationAction(null);
-              }}
-            />
-          ) : null}
-          {editingItem && commentEditor ? (
-            <PdfCommentEditor
-              item={editingItem}
-              point={commentEditor}
-              boundaryRef={viewer.containerRef}
-              focusRequest={commentEditor.focusRequest}
-              revision={viewer.revision}
-              initialPointer={pointerPosition.current}
-              onPositionChange={moveComment}
-              canWrite={editable}
-              onChange={comment => change(editingItem.id, { comment })}
-              onDelete={
-                editingItem.type === 'note'
-                  ? () => {
-                      change(editingItem.id, {}, true);
-                      setCommentEditor(null);
-                      if (selected === editingItem.id) setSelected(null);
-                    }
-                  : undefined
-              }
-              onClose={() => setCommentEditor(null)}
-            />
-          ) : null}
-          {dictionary ? (
-            <PdfDictionaryPopover
-              text={dictionary.value.quoteText}
-              anchor={dictionary.anchor}
-              canSave={editable}
-              annotationControls={
-                editable ? (
-                  <PdfSelectionBar
-                    inline
-                    anchor={dictionary.anchor}
-                    mode={textMode}
-                    onMode={setTextMode}
-                    selectedKind={annotationKind}
-                    onPick={setAnnotationKind}
-                  />
-                ) : undefined
-              }
-              onSave={comment => saveSelectionComment(dictionary, comment, annotationKind)}
-              onAnnotate={() => saveSelectionComment(dictionary, '', annotationKind)}
-              onClose={() => setDictionary(null)}
-            />
-          ) : null}
-          {translation ? (
-            <PdfTranslationPopover
-              text={translation.value.quoteText}
-              anchor={translation.anchor}
-              canSave={editable}
-              annotationControls={
-                editable ? (
-                  <PdfSelectionBar
-                    inline
-                    anchor={translation.anchor}
-                    mode={textMode}
-                    onMode={setTextMode}
-                    selectedKind={annotationKind}
-                    onPick={setAnnotationKind}
-                  />
-                ) : undefined
-              }
-              onSave={comment => saveSelectionComment(translation, comment, annotationKind)}
-              onClose={() => setTranslation(null)}
-            />
-          ) : null}
-          {pending && (editable || canLookup || canTranslate) ? (
-            <PdfSelectionBar
-              anchor={pending.anchor}
-              mode={isTextSelection ? textMode : undefined}
-              onMode={isTextSelection ? setTextMode : undefined}
-              canAnnotate={editable}
-              onLookup={
-                canLookup
-                  ? () => {
-                      setDictionary(pending);
-                      setPending(null);
-                      setAnnotationAction(null);
-                    }
-                  : undefined
-              }
-              onTranslate={
-                canTranslate
-                  ? () => {
-                      setTranslation(pending);
-                      setPending(null);
-                      setAnnotationAction(null);
-                    }
-                  : undefined
-              }
-              onPick={kind => createMark(isTextSelection ? { ...pending.value, type: textMode } : pending.value, kind)}
-            />
-          ) : null}
         </div>
         {panel ? (
           <PdfSidePanel

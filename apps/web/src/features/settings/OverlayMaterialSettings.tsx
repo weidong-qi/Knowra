@@ -8,6 +8,8 @@ import { Menu, MenuItem, MenuPopover, MenuTrigger, SubmenuTrigger } from '../../
 import {
   ACCENT_COLORS,
   DIALOG_STYLES,
+  FILE_ICON_STYLES,
+  type FileIconStyle,
   INSPECTOR_STYLES,
   STAGE_STYLES,
   setNotesIndexAppearance,
@@ -20,7 +22,24 @@ import {
 import { useCompactLayout } from '../../shell/useCompactLayout';
 import styles from './SettingsView.module.css';
 
-const ACCENT_COLOR_LABELS: Record<AccentColor, string> = { ink: '墨黑', orange: '暖橙' };
+const FILE_ICON_LABELS: Record<FileIconStyle, string> = {
+  wrap: '硫酸纸腰封',
+  'wrap-v2': '硫酸纸腰封 V2',
+  poster: '纯粹画报',
+  italic: '日晕纸刊 · 斜体版'
+};
+const ACCENT_COLOR_LABELS: Record<AccentColor, string> = {
+  ink: '墨黑',
+  orange: '暖橙',
+  cobalt: '电光钴蓝',
+  tangerine: '炽烈赤橙',
+  violet: '宝石紫罗兰',
+  emerald: '翡翠森绿',
+  raspberry: '树莓洋红',
+  azure: '晴空蔚蓝',
+  aura: '日晕蓝红',
+  nebula: '星云蓝紫'
+};
 const DIALOG_STYLE_LABELS: Record<DialogStyle, string> = { float: '浮起卡片', tray: '内嵌托盘' };
 const INSPECTOR_STYLE_LABELS: Record<InspectorStyle, string> = { float: '浮岛卡片', docked: '贴边分栏' };
 const STAGE_STYLE_LABELS: Record<StageStyle, string> = { soft: '纸面柔影', flat: '经典平面' };
@@ -75,10 +94,62 @@ export function OverlayMaterialSettings() {
   const shellColorKey = mode === 'dark' ? 'shellColorDark' : 'shellColorLight';
   const sidebarColorKey = mode === 'dark' ? 'sidebarColorDark' : 'sidebarColorLight';
   const compact = useCompactLayout();
+  const isThreeIslandPreset = appearance.sidebarCard && appearance.sidebarRounded && inspectorStyle === 'float';
+  const isDockedPreset = !appearance.sidebarCard && !appearance.sidebarRounded && inspectorStyle === 'docked';
   return (
     <section className={styles.group} aria-labelledby="settings-appearance-heading">
       <h3 id="settings-appearance-heading">外观</h3>
       <div className={styles.settingList}>
+        <div className={`${styles.settingRow} ${styles.materialRow}`}>
+          <div className={styles.settingCopy}>
+            <h4>工作台布局</h4>
+            <p>
+              一键切换整体三栏形态。「全高三岛」将上下文侧栏、功能页面与右侧检查器完全分离，透出外栏间隙；「连体贴边」将三栏贴合为整张画布。
+            </p>
+          </div>
+          <div className={`${styles.settingControl} ${styles.materialControl}`}>
+            <div
+              className={styles.layoutPreview}
+              aria-hidden="true"
+              data-sidebar-card={String(appearance.sidebarCard)}
+              data-sidebar-rounded={String(appearance.sidebarRounded)}
+              data-sidebar-border={String(appearance.sidebarBorder)}
+              data-inspector-style={inspectorStyle}
+              data-stage-style={stageStyle}
+            >
+              <span className={styles.layoutPreviewRail} />
+              <span className={styles.layoutPreviewSidebar} />
+              <span className={styles.layoutPreviewMain} />
+              <span className={styles.layoutPreviewInspector} />
+            </div>
+            <SegmentedControl aria-label="工作台布局">
+              <SegmentedButton
+                aria-pressed={isThreeIslandPreset}
+                onPress={() =>
+                  setNotesIndexAppearance({
+                    sidebarCard: true,
+                    sidebarRounded: true,
+                    inspectorStyle: 'float'
+                  })
+                }
+              >
+                全高三岛
+              </SegmentedButton>
+              <SegmentedButton
+                aria-pressed={isDockedPreset}
+                onPress={() =>
+                  setNotesIndexAppearance({
+                    sidebarCard: false,
+                    sidebarRounded: false,
+                    inspectorStyle: 'docked'
+                  })
+                }
+              >
+                连体贴边
+              </SegmentedButton>
+            </SegmentedControl>
+          </div>
+        </div>
         <ShellColorSetting
           key={`shell-${mode}`}
           title="外栏背景"
@@ -110,7 +181,9 @@ export function OverlayMaterialSettings() {
         <div className={`${styles.settingRow} ${styles.materialRow}`}>
           <div className={styles.settingCopy}>
             <h4>上下文侧栏外形</h4>
-            <p>独立调整侧栏与内容区的间距、圆角和细边线；窄屏仍使用弹层。</p>
+            <p>
+              独立调整侧栏与主工作区的间距、圆角和细边线；开启独立间距与四角圆角即可分离为独立左岛，窄屏仍使用弹层。
+            </p>
           </div>
           <div className={`${styles.settingControl} ${styles.materialControl}`}>
             <Switch
@@ -137,8 +210,8 @@ export function OverlayMaterialSettings() {
           <div className={styles.settingCopy}>
             <h4>文档检查器样式</h4>
             <p>
-              调整笔记与 PDF
-              右侧检查器的呈现方式。浮岛卡片独立留白与投影，贴边分栏紧贴右侧边缘并与画布平齐分隔，切换后即时保存。
+              调整笔记编辑、笔记预览、PDF
+              侧栏、知识库与待办右侧检查器的呈现方式。浮岛卡片会与主工作区分离为全高右岛，贴边分栏紧贴右侧边缘并以细线分隔，切换后即时保存。
             </p>
           </div>
           <div className={`${styles.settingControl} ${styles.materialControl}`}>
@@ -159,7 +232,7 @@ export function OverlayMaterialSettings() {
           <div className={styles.settingCopy}>
             <h4>功能页面质感</h4>
             <p>
-              调整中间工作区（笔记编辑、索引与知识库）的纸面底色与外框投影。纸面柔影带多层柔和环境阴影，经典平面为轻描边短投影，切换后即时保存。
+              调整所有工作区浮岛与主舞台的纸面底色与外框投影。纸面柔影带多层柔和环境阴影，经典平面为轻描边短投影，切换后即时保存。
             </p>
           </div>
           <div className={`${styles.settingControl} ${styles.materialControl}`}>
@@ -178,11 +251,30 @@ export function OverlayMaterialSettings() {
         </div>
         <div className={`${styles.settingRow} ${styles.materialRow}`}>
           <div className={styles.settingCopy}>
+            <h4>笔记与 PDF 图标样式</h4>
+            <p>应用于笔记网格视图。</p>
+          </div>
+          <div className={`${styles.settingControl} ${styles.materialControl}`}>
+            <SegmentedControl aria-label="笔记与 PDF 图标样式">
+              {FILE_ICON_STYLES.map(style => (
+                <SegmentedButton
+                  key={style}
+                  aria-pressed={appearance.fileIconStyle === style}
+                  onPress={() => setNotesIndexAppearance({ fileIconStyle: style })}
+                >
+                  {FILE_ICON_LABELS[style]}
+                </SegmentedButton>
+              ))}
+            </SegmentedControl>
+          </div>
+        </div>
+        <div className={`${styles.settingRow} ${styles.materialRow}`}>
+          <div className={styles.settingCopy}>
             <h4>强调色</h4>
             <p>切换全局强调色，浅色与深色模式自动适配，切换后即时保存。</p>
           </div>
           <div className={`${styles.settingControl} ${styles.materialControl}`}>
-            <SegmentedControl aria-label="强调色">
+            <SegmentedControl aria-label="强调色" className={styles.accentChoices}>
               {ACCENT_COLORS.map(color => (
                 <SegmentedButton
                   key={color}

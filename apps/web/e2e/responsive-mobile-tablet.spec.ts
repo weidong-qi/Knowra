@@ -132,7 +132,9 @@ for (const viewport of viewports) {
       const index = page.getByRole('article', { name: '笔记索引', exact: true });
       await expect(index).toBeVisible();
       // 页头显示当前范围，索引模块身份保留在 article 的可访问名称上。
-      const scopeTitle = index.locator('header').first().locator('strong');
+      const scopeTitle = index
+        .getByRole('navigation', { name: '当前位置', exact: true })
+        .locator('[aria-current="page"]');
       await expect(scopeTitle).toHaveText('全部资料');
       await expect(scopeTitle).toBeVisible();
       await expectShellContained(page);

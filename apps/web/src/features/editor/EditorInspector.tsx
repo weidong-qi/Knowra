@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconButton } from '../../components/ui/button';
 import { Tabs, type TabsItem } from '../../components/ui/collection';
 import { CloseIcon } from '../../components/icons/knowra';
+import { useMediaQuery } from '../../shell/useCompactLayout';
 import {
   extractInspectorOutline,
   getDocumentStats,
@@ -30,17 +31,8 @@ const inspectorTabs: TabsItem[] = [
 
 export function EditorInspector(props: EditorInspectorProps) {
   const [selectedTab, setSelectedTab] = useState('info');
-  const [compact, setCompact] = useState(
-    () => window.matchMedia?.('(max-width: 1100px), (any-pointer: coarse)').matches ?? false
-  );
-  useEffect(() => {
-    const query = window.matchMedia?.('(max-width: 1100px), (any-pointer: coarse)');
-    if (!query) return;
-    const update = () => setCompact(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
+  const compact = useMediaQuery('(max-width: 1100px), (any-pointer: coarse)', false);
+  const narrow = useMediaQuery('(max-width: 900px)', false);
   const modal = compact && !props.nativeTitlebar;
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const tagTriggerRef = useRef<HTMLButtonElement>(null);
@@ -74,6 +66,7 @@ export function EditorInspector(props: EditorInspectorProps) {
     <aside
       className={styles.inspector}
       data-open={props.open || undefined}
+      data-island-panel={props.open && !modal && !narrow ? 'wide' : undefined}
       data-native-titlebar={props.nativeTitlebar || undefined}
       aria-label="文档检查器"
       aria-hidden={!props.open}

@@ -123,6 +123,16 @@
   min-width: 0;
   min-height: 0;
 }
+.mainIsland {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-page);
+}
 .stage {
   container-type: inline-size;
   position: relative;
@@ -191,7 +201,7 @@
 .viewport[data-region-tool] :global(.textLayer) {
   pointer-events: none;
 }
-/* 目录与标注面板沿用文档检查器的丝缎微立体浮岛语言：16px 圆角、四周留间距，并响应全局检查器样式切换。 */
+/* 目录与标注面板采用全高浮岛右栏语言：统一 --radius-panel 与共享浮岛令牌，并响应全局检查器样式切换。 */
 .sidePanel {
   position: relative;
   --panel-line: linear-gradient(
@@ -201,38 +211,41 @@
     color-mix(in srgb, var(--border-subtle) 75%, transparent) 84%,
     transparent
   );
-  --panel-card-bg: linear-gradient(180deg, #fcfdfe, #f6f8fb);
+  --panel-card-bg: var(--surface-inspector-float, linear-gradient(180deg, #fcfdfe, #f6f8fb));
   --pdf-panel-sticky-bg: #fbfcfd;
-  --panel-shadow:
-    inset 0 1.5px 0 #ffffff, inset 0 -1px 0 rgb(24 34 54 / 3%), 0 0 0 1px rgb(24 34 54 / 7.5%),
-    0 6px 20px -10px rgb(24 34 54 / 14%), 0 1px 2px rgb(24 34 54 / 4%);
+  --panel-shadow: var(--shadow-inspector-float, var(--shadow-page));
   flex: 0 0 290px;
   width: 290px;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  margin: var(--shell-gap, 8px) var(--shell-gap, 8px) var(--shell-gap, 8px) 4px;
+  margin: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: var(--ni-ctx-glow, none), var(--panel-card-bg);
   box-shadow: var(--panel-shadow);
 }
 :global([data-ni-mode='dark']) .sidePanel {
-  --panel-card-bg: linear-gradient(180deg, #292d37, #21242c);
   --pdf-panel-sticky-bg: #272b35;
-  --panel-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 12%), inset 0 -1px 0 rgb(0 0 0 / 25%), 0 0 0 1px rgb(255 255 255 / 10%),
-    0 8px 22px -10px rgb(0 0 0 / 55%);
 }
-@media (min-width: 761px) {
+@media (min-width: 768px) {
+  :global([data-inspector-style='float']) .reader:has([data-island-panel='desktop']) {
+    background: transparent;
+  }
+  :global([data-inspector-style='float']) .workspace:has(> [data-island-panel='desktop']) {
+    gap: var(--island-gap, 4px);
+  }
+  :global([data-inspector-style='float']) .workspace:has(> [data-island-panel='desktop']) .mainIsland {
+    border-radius: var(--stage-island-radius, var(--radius-panel));
+    box-shadow: var(--stage-island-shadow, var(--shadow-page));
+    clip-path: var(--stage-island-clip, none);
+  }
   :global([data-inspector-style='docked']) .sidePanel {
     --pdf-panel-sticky-bg: var(--surface-card-tint, var(--surface-page));
     margin: 0;
     border-radius: 0;
-    background:
-      var(--ni-ctx-glow, none),
-      var(--surface-card-tint, color-mix(in srgb, var(--text-primary) 4.5%, var(--surface-page)));
+    background: var(--ni-ctx-glow, none), var(--surface-inspector-docked);
     box-shadow: inset 1px 0 0 var(--border-subtle);
   }
 }
@@ -598,7 +611,7 @@
 .reader :global([data-knowra-pdf-overlay] [data-type='underline'][data-selected]) {
   stroke: none;
 }
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .sidePanel {
     position: absolute;
     /* 窄屏面板盖在阅读区上，让出顶部工具栏，保证能用工具栏关闭它。 */

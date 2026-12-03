@@ -49,7 +49,13 @@ export function LibraryInspector({
 }) {
   const compact = useCompactLayout();
   return (
-    <aside className={styles.inspector} aria-label={label} hidden={!isOpen} data-compact={compact || undefined}>
+    <aside
+      className={styles.inspector}
+      aria-label={label}
+      hidden={!isOpen}
+      data-compact={compact || undefined}
+      data-island-panel={!compact && isOpen ? 'desktop' : undefined}
+    >
       <ResponsivePanel isOpen={isOpen} title={label} modal={compact} onClose={onClose} className={styles.drawer}>
         <header className={styles.inspectorHeader}>
           <h2>{title}</h2>

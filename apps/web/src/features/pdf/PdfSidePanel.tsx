@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PdfAnnotation } from '@study-accelerator/shared/pdf';
 import { CloseIcon } from '../../components/icons/knowra';
 import { IconButton, PressableButton, Tabs, type TabsItem } from '../../components/ui';
+import { useMediaQuery } from '../../shell/useCompactLayout';
 import { PdfAnnotationsList } from './PdfAnnotationsPanel';
 import { EMPTY_PDF_FILTER, filterPdfAnnotations, PdfAnnotationFilters } from './PdfAnnotationFilters';
 import styles from './PdfReader.module.css';
@@ -42,6 +43,7 @@ export function PdfSidePanel({
   onOutlineItem(item: PdfOutlineItem): void;
 }) {
   const [filter, setFilter] = useState(EMPTY_PDF_FILTER);
+  const narrow = useMediaQuery('(max-width: 767px)', false);
   const visible = filterPdfAnnotations(items, filter);
   const visibleIds = new Set(visible.map(item => item.id));
   // 始终放在同一份 keyed 列表中；筛选命中变化不能把选中编辑器移到另一个组件树。
@@ -52,7 +54,7 @@ export function PdfSidePanel({
     { id: 'outline', label: '目录' }
   ];
   return (
-    <aside className={styles.sidePanel} aria-label="PDF 检查器">
+    <aside className={styles.sidePanel} data-island-panel={!narrow ? 'desktop' : undefined} aria-label="PDF 检查器">
       <IconButton className={styles.panelClose} aria-label="关闭 PDF 检查器" onPress={onClose}>
         <CloseIcon size={18} />
       </IconButton>

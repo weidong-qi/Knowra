@@ -9,7 +9,20 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--surface-page);
+}
+
+.mainIsland {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--tab-size) minmax(0, 1fr);
+  overflow: hidden;
   background: var(--surface-page);
 }
 
@@ -56,6 +69,8 @@
 }
 .editor[data-window-tabs] {
   --inspector-grid-row: 1;
+}
+.editor[data-window-tabs] .mainIsland {
   grid-template-rows: minmax(0, 1fr);
 }
 .editor[data-window-tabs] .workspace {
@@ -78,14 +93,14 @@
   display: none;
 }
 .tabItem {
-  width: 188px;
-  min-width: 138px;
-  max-width: 190px;
+  width: auto;
+  min-width: 88px;
+  max-width: 148px;
   height: 30px;
   position: relative;
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 26px;
+  grid-template-columns: minmax(0, 1fr) 24px;
   align-items: stretch;
   border: 0;
   border-radius: var(--radius-tab);
@@ -111,8 +126,8 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 7px;
-  padding: 0 0 0 10px;
+  gap: 6px;
+  padding: 0 4px 0 9px;
   border: 0;
   border-radius: var(--radius-tab);
   background: transparent;
@@ -535,19 +550,31 @@
   display: contents;
 }
 
+@media (min-width: 901px) {
+  :global([data-inspector-style='float']) .editor:has([data-island-panel='wide']) {
+    background: transparent;
+    column-gap: var(--island-gap, 4px);
+  }
+  :global([data-inspector-style='float']) .editor:has([data-island-panel='wide']) .mainIsland {
+    border-radius: var(--stage-island-radius, var(--radius-panel));
+    box-shadow: var(--stage-island-shadow, var(--shadow-page));
+    clip-path: var(--stage-island-clip, none);
+  }
+}
+
 @media (max-width: 1040px) {
   .editorPanes[data-source-open] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 1100px), (any-pointer: coarse) {
-  .editor:not([data-window-tabs]) {
+  .editor:not([data-window-tabs]) .mainIsland {
     grid-template-rows: 48px 48px minmax(0, 1fr);
   }
   .editor:not([data-window-tabs]) .workspace {
     grid-row: 3;
   }
-  .editor[data-window-tabs]:has(.compactControls) {
+  .editor[data-window-tabs]:has(.compactControls) .mainIsland {
     grid-template-rows: 48px minmax(0, 1fr);
   }
   .editor[data-window-tabs]:has(.compactControls) .workspace {
@@ -606,6 +633,8 @@
 }
 @media (max-width: 767px) {
   .tabItem {
+    min-width: 104px;
+    max-width: 164px;
     height: var(--touch-target);
     grid-template-columns: minmax(0, 1fr) 44px;
   }

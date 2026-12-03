@@ -136,92 +136,92 @@ export function TodosView({ pathname, store = sharedTodoStore() }: { pathname: s
     <ScopedAppearanceProvider value={theme}>
       <WorkspacePanel {...theme} className={`${theme.className} ${styles.panel}`} aria-label="待办">
         <TodoActionsProvider store={store} todos={todos} today={today} onSelect={setSelectedId}>
-          <header className={styles.header}>
-            <span className={styles.heading}>
-              <Icon size={17} />
-              <strong>{mainline ? mainline.title : title}</strong>
-              <span>{visibleCount}</span>
-              {route.page === 'plan' ? <em className={styles.headerMonth}>{planRangeTitle}</em> : null}
-              {route.page === 'plan' && planSelectedDate ? (
-                <Button size="chip" variant="ghost" onPress={() => setPlanSelectedDate(null)}>
-                  显示全部
-                </Button>
-              ) : null}
-            </span>
-            <div className={styles.headerRight}>
-              {route.page === 'today' && todayStats.total > 0 ? (
-                <div className={styles.headerProgress} title={`今日完成 ${todayStats.done}/${todayStats.total}`}>
-                  <span
-                    className={styles.sidebarRing}
-                    style={{ '--p': todayStats.pct } as React.CSSProperties}
-                    aria-hidden="true"
-                  />
-                  <span>今日完成</span>
-                  <strong>
-                    {todayStats.done}/{todayStats.total}
-                  </strong>
-                </div>
-              ) : null}
-              {route.page === 'plan' ? (
-                <>
+          <div className={styles.primaryIsland}>
+            <header className={styles.header}>
+              <span className={styles.heading}>
+                <Icon size={17} />
+                <strong>{mainline ? mainline.title : title}</strong>
+                <span>{visibleCount}</span>
+                {route.page === 'plan' ? <em className={styles.headerMonth}>{planRangeTitle}</em> : null}
+                {route.page === 'plan' && planSelectedDate ? (
+                  <Button size="chip" variant="ghost" onPress={() => setPlanSelectedDate(null)}>
+                    显示全部
+                  </Button>
+                ) : null}
+              </span>
+              <div className={styles.headerRight}>
+                {route.page === 'today' && todayStats.total > 0 ? (
+                  <div className={styles.headerProgress} title={`今日完成 ${todayStats.done}/${todayStats.total}`}>
+                    <span
+                      className={styles.sidebarRing}
+                      style={{ '--p': todayStats.pct } as React.CSSProperties}
+                      aria-hidden="true"
+                    />
+                    <span>今日完成</span>
+                    <strong>
+                      {todayStats.done}/{todayStats.total}
+                    </strong>
+                  </div>
+                ) : null}
+                {route.page === 'plan' ? (
+                  <>
+                    <Button
+                      size="compact"
+                      variant="ghost"
+                      isDisabled={planWeekOffset === 0 && !planSelectedDate}
+                      onPress={() => {
+                        setPlanWeekOffset(0);
+                        setPlanSelectedDate(null);
+                      }}
+                    >
+                      本周
+                    </Button>
+                    <SegmentedControl density="compact" aria-label="计划视图模式">
+                      <SegmentedButton aria-pressed={planMode === 'list'} onPress={() => setPlanMode('list')}>
+                        时间线
+                      </SegmentedButton>
+                      <SegmentedButton aria-pressed={planMode === 'board'} onPress={() => setPlanMode('board')}>
+                        多日看板
+                      </SegmentedButton>
+                    </SegmentedControl>
+                  </>
+                ) : null}
+                {route.page === 'mainline' && mainline ? (
                   <Button
                     size="compact"
-                    variant="ghost"
-                    isDisabled={planWeekOffset === 0 && !planSelectedDate}
-                    onPress={() => {
-                      setPlanWeekOffset(0);
-                      setPlanSelectedDate(null);
-                    }}
+                    variant="default"
+                    onPress={() => setSelectedId(prev => (prev === mainline.id ? null : mainline.id))}
                   >
-                    本周
+                    编辑主线属性
                   </Button>
-                  <SegmentedControl density="compact" aria-label="计划视图模式">
-                    <SegmentedButton aria-pressed={planMode === 'list'} onPress={() => setPlanMode('list')}>
-                      时间线
-                    </SegmentedButton>
-                    <SegmentedButton aria-pressed={planMode === 'board'} onPress={() => setPlanMode('board')}>
-                      多日看板
-                    </SegmentedButton>
-                  </SegmentedControl>
-                </>
-              ) : null}
-              {route.page === 'mainline' && mainline ? (
-                <Button
-                  size="compact"
-                  variant="default"
-                  onPress={() => setSelectedId(prev => (prev === mainline.id ? null : mainline.id))}
+                ) : null}
+                {route.page !== 'plan' ? (
+                  <span className={styles.headerNote}>{formatDateLabel(today, today)}</span>
+                ) : null}
+              </div>
+            </header>
+
+            <SegmentedControl variant="underline" density="compact" className={styles.mobileTabs} aria-label="待办视图">
+              {(['today', 'plan', 'mainlines', 'sidelines'] as const).map(page => (
+                <SegmentedButton
+                  key={page}
+                  aria-pressed={route.page === page || (page === 'mainlines' && route.page === 'mainline')}
+                  onPress={() => navigate(todoRoutePath({ page }))}
                 >
-                  编辑主线属性
+                  {TITLES[page].title}
+                </SegmentedButton>
+              ))}
+            </SegmentedControl>
+
+            {notice ? (
+              <div className={styles.notice} role="alert">
+                <span>{notice}</span>
+                <Button size="mini" variant="ghost" onPress={store.clearNotice}>
+                  知道了
                 </Button>
-              ) : null}
-              {route.page !== 'plan' ? (
-                <span className={styles.headerNote}>{formatDateLabel(today, today)}</span>
-              ) : null}
-            </div>
-          </header>
+              </div>
+            ) : null}
 
-          <SegmentedControl variant="underline" density="compact" className={styles.mobileTabs} aria-label="待办视图">
-            {(['today', 'plan', 'mainlines', 'sidelines'] as const).map(page => (
-              <SegmentedButton
-                key={page}
-                aria-pressed={route.page === page || (page === 'mainlines' && route.page === 'mainline')}
-                onPress={() => navigate(todoRoutePath({ page }))}
-              >
-                {TITLES[page].title}
-              </SegmentedButton>
-            ))}
-          </SegmentedControl>
-
-          {notice ? (
-            <div className={styles.notice} role="alert">
-              <span>{notice}</span>
-              <Button size="mini" variant="ghost" onPress={store.clearNotice}>
-                知道了
-              </Button>
-            </div>
-          ) : null}
-
-          <div className={styles.wrap}>
             <div className={styles.content} data-has-peek={selected ? true : undefined}>
               <div className={styles.stage}>
                 {status === 'loading' || status === 'idle' ? <LoadingState label="正在读取待办…" /> : null}
@@ -275,16 +275,16 @@ export function TodosView({ pathname, store = sharedTodoStore() }: { pathname: s
                 ) : null}
               </div>
             </div>
-            {selected ? (
-              <TodoDetailPanel
-                key={selected.id}
-                todo={selected}
-                index={index}
-                onClose={() => setSelectedId(null)}
-                onOpenMainline={route.page === 'mainline' ? undefined : openMainline}
-              />
-            ) : null}
           </div>
+          {selected ? (
+            <TodoDetailPanel
+              key={selected.id}
+              todo={selected}
+              index={index}
+              onClose={() => setSelectedId(null)}
+              onOpenMainline={route.page === 'mainline' ? undefined : openMainline}
+            />
+          ) : null}
 
           <ToastRegion items={undoItems} ariaLabel="操作撤销提示" />
         </TodoActionsProvider>

@@ -340,7 +340,7 @@
 .sidebarContent[data-index-appearance] {
   --text-secondary: var(--ni-ink);
   --text-muted: var(--ni-body);
-  background: var(--ni-ctx-glow, none);
+  background: var(--ni-index-light), var(--ni-shell-panel);
 }
 .sidebarContent[data-index-appearance] .header {
   min-height: 44px;

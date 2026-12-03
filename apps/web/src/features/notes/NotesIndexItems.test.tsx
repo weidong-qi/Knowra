@@ -31,7 +31,6 @@ function tileProps(overrides: Partial<ComponentProps<typeof IndexTile>> = {}): C
   return {
     item: { kind: 'note', note },
     notes: [note],
-    selectedNoteId: null,
     onSelectFolder: vi.fn(),
     onSelectNote: vi.fn(),
     isRecycleView: false,
@@ -170,13 +169,20 @@ describe('Notes index item views', () => {
         <NotesIndexArt item={item} noteCount={1} />
       </>
     );
-    const gradients = [...container.querySelectorAll('linearGradient')];
-    expect(gradients).toHaveLength(2);
-    expect(gradients[0].id).not.toBe(gradients[1].id);
-    gradients.forEach(gradient => {
-      expect(gradient.querySelectorAll('stop')).toHaveLength(2);
-      expect(container.querySelector(`[fill="url(#${gradient.id})"]`)).not.toBeNull();
-    });
+    const ids = new Set<string>();
+    const folders = container.querySelectorAll('[data-art-kind="folder"]');
+    expect(folders).toHaveLength(2);
+    for (const folder of folders) {
+      const gradients = folder.querySelectorAll('linearGradient');
+      expect(gradients).toHaveLength(2);
+      for (const gradient of gradients) {
+        expect(gradient.id).toBeTruthy();
+        expect(ids.has(gradient.id)).toBe(false);
+        ids.add(gradient.id);
+        expect(gradient.querySelectorAll('stop')).toHaveLength(2);
+        expect(folder.querySelector(`[fill="url(#${gradient.id})"]`)).not.toBeNull();
+      }
+    }
     expect(container.querySelectorAll('[data-folder-paper]')).toHaveLength(2);
     rerender(
       <>
@@ -188,7 +194,7 @@ describe('Notes index item views', () => {
     expect(container.querySelectorAll('[data-folder-paper]')).toHaveLength(1 + 3 + 0);
   });
 
-  it('文档和 PDF 图标统一渲染胶囊徽标样式并独立标识渐变', () => {
+  it('文档和 PDF 图标渲染日晕纸刊样式并独立标识径向渐变', () => {
     const pdf = { ...note, id: 'pdf', title: '示例 PDF', contentKind: 'pdf' as const, tagIds: [] };
     const { container } = render(
       <>
@@ -201,12 +207,47 @@ describe('Notes index item views', () => {
     expect(document).toHaveAttribute('data-has-tag-color', 'true');
     expect(document?.querySelector('svg')).not.toHaveAttribute('data-document-style');
     expect(pdfArt?.querySelector('svg')).not.toHaveAttribute('data-document-style');
-    expect(document).toHaveTextContent('NOTE');
+    expect(document).toHaveTextContent('Aa');
     expect(pdfArt).toHaveTextContent('PDF');
-    const gradients = [...container.querySelectorAll('linearGradient')];
-    expect(gradients).toHaveLength(2);
-    expect(gradients[0].id).not.toBe(gradients[1].id);
+    expect(document?.querySelector('[class*="pdfBack"]')).toBeNull();
+    expect(pdfArt?.querySelector('[class*="pdfBack"]')).not.toBeNull();
+    const gradients = [...container.querySelectorAll('radialGradient')];
+    expect(gradients).toHaveLength(4);
+    expect(new Set(gradients.map(gradient => gradient.id)).size).toBe(4);
     gradients.forEach(gradient => expect(container.querySelector(`[fill="url(#${gradient.id})"]`)).not.toBeNull());
+  });
+
+  it('硫酸纸腰封 V2 为笔记和 PDF 渲染磨砂腰封滤镜与独立标识', () => {
+    const pdf = { ...note, id: 'pdf', title: '示例 PDF', contentKind: 'pdf' as const, tagIds: [] };
+    const { container } = render(
+      <>
+        <NotesIndexArt item={{ kind: 'note', note }} tags={tags} fileIconStyle="wrap-v2" />
+        <NotesIndexArt item={{ kind: 'note', note: pdf }} fileIconStyle="wrap-v2" />
+      </>
+    );
+    const document = container.querySelector('[data-art-kind="document"]');
+    const pdfArt = container.querySelector('[data-art-kind="pdf"]');
+    expect(document).toHaveAttribute('data-file-icon-style', 'wrap-v2');
+    expect(pdfArt).toHaveAttribute('data-file-icon-style', 'wrap-v2');
+    expect(document).toHaveTextContent('AaNOTE');
+    expect(pdfArt).toHaveTextContent('PDFARCHIVE');
+    expect(container.querySelectorAll('filter feGaussianBlur')).toHaveLength(2);
+    const bandGradients = [...container.querySelectorAll('linearGradient')];
+    expect(bandGradients).toHaveLength(2);
+    expect(bandGradients[0].id).not.toBe(bandGradients[1].id);
+  });
+
+  it('网格文件随指针倾斜，离开时复位', () => {
+    const { container } = mount(<IndexTile {...tileProps({ view: 'grid' })} />);
+    const tile = container.querySelector<HTMLElement>('[data-entry-item]')!;
+    const art = tile.querySelector('[data-art-kind]')!;
+    vi.spyOn(art, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 100));
+    fireEvent(tile, new MouseEvent('pointermove', { bubbles: true, clientX: 85, clientY: 45 }));
+    expect(tile.style.getPropertyValue('--paper-x')).toBe('0.5');
+    expect(tile.style.getPropertyValue('--paper-y')).toBe('-0.5');
+    fireEvent.pointerOut(tile);
+    expect(tile.style.getPropertyValue('--paper-x')).toBe('');
+    expect(tile.style.getPropertyValue('--paper-y')).toBe('');
   });
 
   it('卡片视图的 PDF 使用叠页封面，图标视图仍是单页图标', () => {
