@@ -84,6 +84,7 @@ type AtomicWriteArguments<D> =
   | [filePath: string, value: unknown, options: Hooks & { fileSystem: FilePort<D> }];
 type AtomicWriter = <D>(...args: AtomicWriteArguments<D>) => void;
 interface FileDataStoreOptions {
+  mustExist?: boolean;
   writeJson?: AtomicWriter;
   maintenanceToken?: string | null;
 }
@@ -105,9 +106,9 @@ function replaceCollection<T>(target: T[], source: T[]) {
 
 export function createFileDataStore(
   filePath: string,
-  { writeJson = writeJsonFileAtomically, maintenanceToken = null }: FileDataStoreOptions = {}
+  { writeJson = writeJsonFileAtomically, maintenanceToken = null, mustExist = false }: FileDataStoreOptions = {}
 ) {
-  ensureParentDirectory(filePath);
+  if (!mustExist) ensureParentDirectory(filePath);
   const identity = () => {
     try {
       const stat = fs.statSync(filePath, { bigint: true });
@@ -134,6 +135,7 @@ export function createFileDataStore(
     });
 
   if (!fs.existsSync(filePath)) {
+    if (mustExist) throw createAppError('ACCOUNT_LIBRARY_MISSING', '账号资料库文件缺失，请恢复资料库。', 503);
     assertNoInterruptedReplacement(filePath);
     writeJson(filePath, createPersistedLocalDocument(createEmptyLocalState()));
   }
