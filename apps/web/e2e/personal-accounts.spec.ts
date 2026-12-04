@@ -15,7 +15,7 @@ async function listen(server: Server) {
   return 'http://127.0.0.1:' + address.port;
 }
 
-test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退出并切换账号', async () => {
+test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型配置', async () => {
   test.setTimeout(90000);
   const root = mkdtempSync(path.join(tmpdir(), 'knowra-account-browser-'));
   const accounts = createAccountDirectory(path.join(root, 'accounts'));
@@ -27,8 +27,8 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     distRoot: fileURLToPath(new URL('../dist/', import.meta.url))
   });
   const origin = await listen(web);
-  const launch = async () => {
-    const browser = await chromium.launchPersistentContext(path.join(root, 'browser'), {
+  const launch = async (profile = 'browser') => {
+    const browser = await chromium.launchPersistentContext(path.join(root, profile), {
       channel: 'chrome',
       chromiumSandbox: true,
       serviceWorkers: 'block'
@@ -83,6 +83,44 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     await credentials(page, '测试甲', false);
     await page.getByRole('button', { name: '甲的合成笔记' }).click();
     await expect(page.getByLabel('正文')).toHaveValue('只属于甲的正文');
+    await page.getByRole('button', { name: '收起笔记侧栏' }).click();
+    await page.getByRole('button', { name: '账号设置' }).click();
+    await page.getByRole('button', { name: /笔记字号/ }).click();
+    await page.getByRole('option', { name: '19 px' }).click();
+    await page.getByText('减少动效', { exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', 'true');
+    await page.getByText('深色外观', { exact: true }).click();
+    await expect(page.locator('[aria-label="账号设置"]').first()).toBeVisible();
+    await expect(page.locator('[data-ni-mode="dark"]').first()).toBeVisible();
+    await page.getByLabel('API Key', { exact: true }).fill('synthetic-browser-credential');
+    await page.getByRole('button', { name: '保存配置' }).click();
+    await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
+
+    const second = await launch('second-device');
+    try {
+      const device = await second.newPage();
+      await device.goto(origin);
+      await credentials(device, '测试甲', false);
+      await expect(device.getByRole('button', { name: '收起笔记侧栏' })).toBeVisible();
+      await expect(device.getByLabel('正文')).toHaveCSS('font-size', '19px');
+      await expect(device.locator('html')).toHaveAttribute('data-reduce-motion', 'true');
+      await device.getByRole('button', { name: '账号设置' }).click();
+      await expect(device.getByRole('checkbox', { name: '深色外观' })).toBeChecked();
+      await expect(device.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
+      await expect(device.getByLabel('API Key', { exact: true })).toHaveValue('');
+      await device.getByRole('button', { name: '退出登录' }).click();
+      await credentials(device, '测试乙', false);
+      await expect(device.getByLabel('正文')).toHaveCSS('font-size', '15px');
+      await device.getByRole('button', { name: '账号设置' }).click();
+      await expect(device.getByRole('checkbox', { name: '减少动效' })).not.toBeChecked();
+      await expect(device.getByRole('checkbox', { name: '深色外观' })).not.toBeChecked();
+      await expect(device.getByText('尚未配置', { exact: true })).toBeVisible();
+    } finally {
+      await second.close();
+    }
+    await page.reload();
+    await expect(page.getByRole('button', { name: '展开笔记侧栏' })).toBeVisible();
+    await expect(page.getByLabel('正文')).toHaveCSS('font-size', '19px');
   } finally {
     await context.close();
     for (const server of [web, api]) await new Promise<void>(resolve => server.close(() => resolve()));

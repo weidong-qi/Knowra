@@ -63,3 +63,16 @@
     padding: 12px;
   }
 }
+
+.workspace {
+  color: var(--text-primary);
+}
+.notes[data-sidebar-open='false'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.list[hidden] {
+  display: none;
+}
+.notes textarea {
+  font-size: var(--note-font-size);
+}

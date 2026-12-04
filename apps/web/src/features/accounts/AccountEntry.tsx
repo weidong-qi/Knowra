@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { ScopedAppearanceProvider } from '../../components/ui/overlay/ScopedAppearance';
+import { notesIndexAppearanceProps } from '../notes/NotesIndexAppearance';
+import { readNotesSidebarPreference, writeNotesSidebarPreference } from '../settings/preferences';
+import { AccountSettings } from './AccountSettings';
+import { useAccountPreferences } from './useAccountPreferences';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Button, TextField } from '../../components/ui';
 import { AccountNotes, type WorkspaceRequest } from './AccountNotes';
 import { accountFile, accountRequest, AccountRequestError, type AccountSession } from './accountRequest';
@@ -82,9 +87,9 @@ interface WorkspaceProps {
 function Workspace({ session, scope, onExpired, onActivity, onLogout }: WorkspaceProps) {
   const { sessionId } = session;
   const request: WorkspaceRequest = useCallback(
-    async <T,>(path: string, method = 'GET', body?: object) => {
+    async <T,>(path: string, method = 'GET', body?: object, headers?: Record<string, string>) => {
       try {
-        return await accountRequest<T>(path, scope.signal, method, sessionId, body);
+        return await accountRequest<T>(path, scope.signal, method, sessionId, body, headers);
       } catch (error) {
         if (!scope.signal.aborted && expired(error)) onExpired();
         throw error;
@@ -92,6 +97,20 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
     },
     [sessionId, scope, onExpired]
   );
+  const { preferences, update, pending, error, refresh } = useAccountPreferences(session.id, request);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(readNotesSidebarPreference);
+  const appearance = notesIndexAppearanceProps(preferences.appearance);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const previous = root.dataset.reduceMotion;
+    if (preferences.reduceMotion) root.dataset.reduceMotion = 'true';
+    else delete root.dataset.reduceMotion;
+    return () => {
+      if (previous === undefined) delete root.dataset.reduceMotion;
+      else root.dataset.reduceMotion = previous;
+    };
+  }, [preferences.reduceMotion]);
   const readFile = useCallback(
     async (path: string) => {
       try {
@@ -138,14 +157,42 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
     };
   }, [request, onActivity]);
   return (
-    <div className={styles.workspace}>
-      <header className={styles.toolbar}>
-        <h1>个人工作区</h1>
-        <span>{session.username}</span>
-        <Button onPress={onLogout}>退出登录</Button>
-      </header>
-      <AccountNotes request={request} readFile={readFile} />
-    </div>
+    <ScopedAppearanceProvider value={appearance}>
+      <div
+        {...appearance}
+        className={appearance.className + ' ' + styles.workspace}
+        style={{ ...appearance.style, '--note-font-size': preferences.noteFontSize + 'px' } as CSSProperties}
+      >
+        <header className={styles.toolbar}>
+          <h1>个人工作区</h1>
+          <span>{session.username}</span>
+          <Button
+            aria-pressed={sidebarOpen}
+            onPress={() => {
+              const next = !sidebarOpen;
+              setSidebarOpen(next);
+              writeNotesSidebarPreference(next);
+            }}
+          >
+            {sidebarOpen ? '收起笔记侧栏' : '展开笔记侧栏'}
+          </Button>
+          <Button aria-expanded={settingsOpen} onPress={() => setSettingsOpen(!settingsOpen)}>
+            账号设置
+          </Button>
+          <Button onPress={onLogout}>退出登录</Button>
+        </header>
+        {settingsOpen && <AccountSettings preferences={preferences} update={update} request={request} />}
+        {pending > 0 && <p role="status">正在保存账号偏好…</p>}
+        {error && (
+          <p role="alert">
+            {error} <Button onPress={() => void refresh()}>重新读取偏好</Button>
+          </p>
+        )}
+        <div hidden={settingsOpen}>
+          <AccountNotes request={request} readFile={readFile} sidebarOpen={sidebarOpen} />
+        </div>
+      </div>
+    </ScopedAppearanceProvider>
   );
 }
 

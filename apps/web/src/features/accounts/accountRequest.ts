@@ -13,13 +13,21 @@ export class AccountRequestError extends Error {
   }
 }
 
-async function accountFetch(path: string, signal: AbortSignal, method = 'GET', sessionId?: string, body?: object) {
+async function accountFetch(
+  path: string,
+  signal: AbortSignal,
+  method = 'GET',
+  sessionId?: string,
+  body?: object,
+  headers?: Record<string, string>
+) {
   const response = await fetch(path, {
     method,
     signal,
     cache: 'no-store',
     credentials: 'same-origin',
     headers: {
+      ...headers,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
       ...(sessionId ? { 'X-Knowra-Session': sessionId } : {})
     },
@@ -38,9 +46,10 @@ export async function accountRequest<T>(
   signal: AbortSignal,
   method = 'GET',
   sessionId?: string,
-  body?: object
+  body?: object,
+  headers?: Record<string, string>
 ): Promise<T> {
-  const payload = await (await accountFetch(path, signal, method, sessionId, body)).json();
+  const payload = await (await accountFetch(path, signal, method, sessionId, body, headers)).json();
   signal.throwIfAborted();
 
   return payload.data as T;
