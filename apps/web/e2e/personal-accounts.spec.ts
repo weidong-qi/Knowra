@@ -54,6 +54,25 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     await page.getByLabel('正文').fill('只属于甲的正文');
     await page.getByRole('button', { name: '保存笔记' }).click();
     await expect(page.getByRole('button', { name: '甲的合成笔记' })).toBeVisible();
+    await page.getByLabel('正文').fill('原笔记未保存的修改');
+    await page.getByRole('button', { name: '新建笔记' }).click();
+    await page.getByLabel('笔记标题').fill('新笔记草稿');
+    await page.getByRole('button', { name: '甲的合成笔记（草稿）' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('原笔记未保存的修改');
+    await page.getByRole('button', { name: '新建笔记' }).click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
+
+    const sessionPath = '**/api/auth/session';
+    await page.route(sessionPath, route => route.fulfill({ status: 503, json: { error: { message: '暂不可用' } } }));
+    await page.evaluate(() =>
+      window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
+    );
+    await expect(page.getByRole('heading', { name: '个人工作区' })).toBeHidden();
+    const retry = page.getByRole('button', { name: '重试', exact: true });
+    await expect(retry).toBeVisible();
+    await page.unroute(sessionPath);
+    await retry.click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
     await context.close();
     context = await launch();
     page = await context.newPage();

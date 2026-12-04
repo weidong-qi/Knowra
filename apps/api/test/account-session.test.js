@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
+import { createV4WebServer } from '../../web/server/app.mjs';
 import { createAccountDirectory } from '../src/modules/accounts/directory.ts';
 import { createServer } from '../src/server.ts';
 import { createWebSessions, inactivityWindow } from '../src/modules/accounts/sessions.ts';
@@ -17,8 +18,10 @@ export const accountSessionTests = [
       try {
         const { id } = await accounts.register({ username: 'user', password: 'synthetic-password' });
         let sessions = createWebSessions(accounts.db, () => stamp);
-        const first = sessions.issue(id, '');
-        const second = sessions.issue(id, '');
+        const first = sessions.issue(id, []);
+        const second = sessions.issue(id, []);
+        assert.equal(sessions.resolve([second, first]).token, second);
+        assert.equal(sessions.resolve([first, second]).token, second);
         accounts.close();
         accounts = createAccountDirectory(root);
         sessions = createWebSessions(accounts.db, () => stamp);
@@ -65,7 +68,7 @@ export const accountSessionTests = [
         const session = (await registration.json()).data;
         const cookie = registration.headers.get('set-cookie');
         for (const flag of [
-          '__Host-knowra_session=',
+          `__Host-knowra_session-${session.sessionId}=`,
           'Path=/',
           'HttpOnly',
           'Secure',
@@ -87,14 +90,76 @@ export const accountSessionTests = [
           (await (await fetch(base + '/api/auth/session', { headers })).json()).data.expiresAt,
           session.expiresAt
         );
-        assert.equal((await post('/api/auth/activity', {}, headers)).status, 200);
+        const activity = await post('/api/auth/activity', {}, headers);
+        assert.equal(activity.status, 200);
         assert.equal((await post('/api/auth/logout', {}, { ...headers, 'x-knowra-session': 'stale' })).status, 401);
         assert.equal((await post('/api/auth/logout', {}, headers)).status, 200);
         assert.equal((await fetch(base + '/api/auth/session', { headers })).status, 401);
         assert.equal((await post('/api/auth/activity', {}, headers)).status, 401);
+        const login = await post('/api/auth/login', input, { cookie: headers.cookie });
+        assert.equal(login.status, 200);
+        const signedIn = (await login.json()).data;
+        const browserCookies = new Map();
+        function applyCookies(response) {
+          for (const value of response.headers.getSetCookie()) {
+            const [name, token] = value.split(';')[0].split('=');
+            if (token) browserCookies.set(name, token);
+            else browserCookies.delete(name);
+          }
+        }
+        applyCookies(registration);
+        applyCookies(login);
+        applyCookies(activity); // 先处理新登录，再处理旧活动响应。
+        const cookieHeader = () => [...browserCookies].map(([name, token]) => name + '=' + token).join('; ');
+        const current = () => fetch(base + '/api/auth/session', { headers: { cookie: cookieHeader() } });
+        assert.equal((await (await current()).json()).data.sessionId, signedIn.sessionId);
+        const logout = await post(
+          '/api/auth/logout',
+          {},
+          { cookie: cookieHeader(), 'x-knowra-session': signedIn.sessionId }
+        );
+        assert.equal(logout.status, 200);
+        applyCookies(logout);
+        applyCookies(activity);
+        assert.equal((await current()).status, 401);
       } finally {
         if (server.listening) {
           await new Promise(resolve => server.close(resolve));
+        }
+        accounts.close();
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    }
+  },
+  {
+    name: '同源代理为不同访客分配认证限流额度并覆盖客户端自报地址',
+    async run() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'knowra-auth-source-'));
+      const accounts = createAccountDirectory(root);
+      const api = createServer({ accounts, trustAccountProxy: true });
+      const web = createV4WebServer({
+        distRoot: root,
+        getApiOrigin: () => 'http://127.0.0.1:' + api.address().port,
+        personalAccounts: true,
+        trustProxy: true
+      });
+      try {
+        for (const server of [api, web]) {
+          server.listen(0, '127.0.0.1');
+          await once(server, 'listening');
+        }
+        const post = (address, reported) =>
+          fetch('http://127.0.0.1:' + web.address().port + '/api/auth/login', {
+            method: 'POST',
+            headers: { 'x-real-ip': address, 'x-knowra-client-ip': reported }
+          });
+        assert.equal((await post('192.0.2.1', '192.0.2.2')).status, 422);
+        accounts.db.prepare('UPDATE auth_attempts SET attempts=120').run();
+        assert.equal((await post('192.0.2.1', '192.0.2.3')).status, 429);
+        assert.equal((await post('192.0.2.2', '192.0.2.1')).status, 422);
+      } finally {
+        for (const server of [web, api]) {
+          if (server.listening) await new Promise(resolve => server.close(resolve));
         }
         accounts.close();
         fs.rmSync(root, { recursive: true, force: true });

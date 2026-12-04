@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { readRuntimePorts, resolveApiPort } from '../../scripts/dev-runtime-ports.js';
 import { resolveBuildInfo } from '../../scripts/build-info.mjs';
+import { accountClientAddressHeader, requestClientAddress } from '../../packages/shared/src/http-origin.js';
 
 const appDirectory = path.dirname(fileURLToPath(import.meta.url));
 const pdfRoot = path.dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
@@ -20,6 +21,7 @@ const workspaceRoot = path.resolve(appDirectory, '../..');
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, workspaceRoot, '');
+  const personalAccounts = Boolean(env.KNOWRA_ACCOUNTS_DIR?.trim());
   const webPort = toPort(env.PORT);
   const runtimePortsFile =
     env.STUDY_RUNTIME_PORTS_FILE || path.join(workspaceRoot, 'storage', 'runtime', 'dev-ports.json');
@@ -39,8 +41,7 @@ export default defineConfig(({ mode }) => {
       {
         name: 'knowra-personal-accounts-dev',
         apply: 'serve',
-        transformIndexHtml: html =>
-          env.KNOWRA_ACCOUNTS_DIR?.trim() ? html.replace('<html ', '<html data-personal-accounts ') : html
+        transformIndexHtml: html => (personalAccounts ? html.replace('<html ', '<html data-personal-accounts ') : html)
       },
       {
         name: 'knowra-pdf-assets',
@@ -102,7 +103,17 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       ...(webPort ? { port: webPort } : {}),
       proxy: {
-        '/api': { target: `http://127.0.0.1:${apiPort}`, changeOrigin: false }
+        '/api': {
+          target: `http://127.0.0.1:${apiPort}`,
+          changeOrigin: false,
+          configure(proxy) {
+            proxy.on('proxyReq', (outgoing, request) => {
+              outgoing.removeHeader(accountClientAddressHeader);
+              const address = requestClientAddress(request);
+              if (personalAccounts && address) outgoing.setHeader(accountClientAddressHeader, address);
+            });
+          }
+        }
       }
     }
   };

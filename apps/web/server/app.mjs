@@ -13,7 +13,15 @@ export function createV4WebServer({
     try {
       const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
       if (url.pathname.startsWith('/api/')) {
-        await proxyApiRequest({ request, response, url, apiOrigin: getApiOrigin(), allowedOrigins, trustProxy });
+        await proxyApiRequest({
+          request,
+          response,
+          url,
+          apiOrigin: getApiOrigin(),
+          allowedOrigins,
+          trustProxy,
+          personalAccounts
+        });
         return;
       }
       if (

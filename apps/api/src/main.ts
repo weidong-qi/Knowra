@@ -21,6 +21,7 @@ const server = createServer({
   ...(accounts
     ? {
         accounts,
+        trustAccountProxy: true, // API 入口只监听回环地址，同源代理覆盖客户端地址头。
         secureCookies: process.env.NODE_ENV === 'production' || process.env.KNOWRA_INSECURE_LOCAL_COOKIE !== '1'
       }
     : { appContext: app! }),

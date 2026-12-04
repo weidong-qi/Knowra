@@ -18,28 +18,37 @@ export function createWebSessions(db: DatabaseSync, now = Date.now) {
   CREATE INDEX IF NOT EXISTS web_sessions_last_used ON web_sessions(last_used);
   CREATE TABLE IF NOT EXISTS auth_attempts (bucket TEXT PRIMARY KEY, until INTEGER NOT NULL, attempts INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS auth_attempts_until ON auth_attempts(until);`);
-  function current(token: string): WebSession | null {
-    if (!token) return null;
-    return (
-      (db
-        .prepare(
-          `SELECT a.id, a.username, s.session_id AS sessionId, s.last_used + ? AS expiresAt FROM web_sessions s
-      JOIN accounts a ON a.id=s.account_id WHERE s.token=? AND s.last_used>? AND a.state='ready'`
-        )
-        .get(inactivityWindow, digest(token), now() - inactivityWindow) as unknown as WebSession | undefined) ?? null
-    );
+  // 同一浏览器收到多个签发结果时以最近签发者为准，续期保持原签发顺序。
+  const findCurrent = db.prepare(
+    `SELECT s.token AS tokenHash, a.id, a.username, s.session_id AS sessionId, s.last_used + ? AS expiresAt
+      FROM web_sessions s JOIN accounts a ON a.id=s.account_id
+      WHERE s.token IN (SELECT value FROM json_each(?)) AND s.last_used>? AND a.state='ready'
+      ORDER BY s.rowid DESC LIMIT 1`
+  );
+  const deleteSessions = db.prepare('DELETE FROM web_sessions WHERE token IN (SELECT value FROM json_each(?))');
+  const tokenHashes = (tokens: string[]) => JSON.stringify(tokens.map(digest));
+  function resolve(tokens: string[]) {
+    if (!tokens.length) return null;
+    const hashes = new Map(tokens.map(token => [digest(token), token]));
+    const row = findCurrent.get(
+      inactivityWindow,
+      JSON.stringify([...hashes.keys()]),
+      now() - inactivityWindow
+    ) as unknown as (WebSession & { tokenHash: string }) | undefined;
+    if (!row) return null;
+    const { tokenHash, ...session } = row;
+    return { token: hashes.get(tokenHash)!, session };
   }
   return {
-    current,
-    issue(id: string, previous: string) {
+    resolve,
+    current: (token: string) => resolve([token])?.session ?? null,
+    issue(id: string, previous: string[]) {
       const token = randomBytes(32).toString('base64url');
       const stamp = now();
       db.exec('BEGIN IMMEDIATE');
       try {
-        db.prepare('DELETE FROM web_sessions WHERE token=? OR last_used<=?').run(
-          digest(previous),
-          stamp - inactivityWindow
-        );
+        deleteSessions.run(tokenHashes(previous));
+        db.prepare('DELETE FROM web_sessions WHERE last_used<=?').run(stamp - inactivityWindow);
         db.prepare('INSERT INTO web_sessions VALUES (?,?,?,?)').run(digest(token), randomUUID(), id, stamp);
         db.exec('COMMIT');
       } catch (error) {
@@ -56,8 +65,8 @@ export function createWebSessions(db: DatabaseSync, now = Date.now) {
           .run(stamp, digest(token), stamp - inactivityWindow).changes === 1
       );
     },
-    revoke(token: string) {
-      db.prepare('DELETE FROM web_sessions WHERE token=?').run(digest(token));
+    revoke(tokens: string[]) {
+      deleteSessions.run(tokenHashes(tokens));
     },
     checkAttempts(key: string, limit: number) {
       const stamp = now();

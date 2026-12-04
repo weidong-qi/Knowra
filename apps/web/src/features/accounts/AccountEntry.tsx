@@ -75,11 +75,12 @@ function CredentialsForm({
 interface WorkspaceProps {
   session: AccountSession;
   scope: AbortController;
+  inactive: boolean;
   onExpired(): void;
   onActivity(session: AccountSession): void;
   onLogout(): void;
 }
-function Workspace({ session, scope, onExpired, onActivity, onLogout }: WorkspaceProps) {
+function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }: WorkspaceProps) {
   const { sessionId } = session;
   const request: WorkspaceRequest = useCallback(
     async <T,>(path: string, method = 'GET', body?: object) => {
@@ -127,7 +128,7 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
     };
   }, [request, onActivity]);
   return (
-    <div className={styles.workspace}>
+    <div className={styles.workspace} inert={inactive}>
       <header className={styles.toolbar}>
         <h1>个人工作区</h1>
         <span>{session.username}</span>
@@ -143,6 +144,7 @@ export function AccountEntry() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [checkFailed, setCheckFailed] = useState(false);
   const page = useRef<HTMLElement>(null);
   const [verified, markVerified] = useState(0);
   useLayoutEffect(() => {
@@ -152,6 +154,7 @@ export function AccountEntry() {
   const scope = useRef(new AbortController());
   const operation = useRef(new AbortController());
   const loggingOut = useRef<AccountSession | null>(null);
+  const signingIn = useRef(false);
   const accept = useCallback((next: AccountSession | null) => {
     if (!next || current.current?.sessionId !== next.sessionId) {
       scope.current.abort();
@@ -167,6 +170,7 @@ export function AccountEntry() {
   }, []);
   const onExpired = useCallback(() => {
     accept(null);
+    setCheckFailed(false);
     setReady(true);
     setError('登录已失效，请重新登录。');
   }, [accept]);
@@ -177,22 +181,27 @@ export function AccountEntry() {
     [accept]
   );
   const check = useCallback(async () => {
-    if (loggingOut.current) return;
+    if (loggingOut.current || signingIn.current) return;
     const signal = begin();
     page.current?.setAttribute('data-checking', '');
     try {
       accept(await accountRequest<AccountSession>('/api/auth/session', signal));
+      setCheckFailed(false);
       setError('');
       setReady(true);
+      markVerified(value => value + 1);
     } catch (e) {
       if (signal.aborted) return;
-      accept(null);
-      setReady(expired(e));
-      setError(expired(e) ? '' : '无法确认登录状态，请重试。');
-    } finally {
-      if (!signal.aborted) {
-        setBusy(false);
+      if (expired(e)) {
+        accept(null);
+        setCheckFailed(false);
+        setReady(true);
+        setError('');
         markVerified(value => value + 1);
+      } else {
+        setCheckFailed(true);
+        setReady(false);
+        setError('无法确认登录状态，请重试。');
       }
     }
   }, [accept, begin]);
@@ -232,15 +241,21 @@ export function AccountEntry() {
     return () => window.clearTimeout(timer);
   }, [session, check]);
   async function signIn(mode: string, credentials: { username: string; password: string }) {
+    if (signingIn.current) return;
+    signingIn.current = true;
     const signal = begin();
     setBusy(true);
     setError('');
     try {
       accept(await accountRequest<AccountSession>('/api/auth/' + mode, signal, 'POST', undefined, credentials));
+      setCheckFailed(false);
+      setReady(true);
+      markVerified(value => value + 1);
       announceChange();
     } catch (e) {
       if (!signal.aborted) setError((e as Error).message);
     } finally {
+      signingIn.current = false;
       if (!signal.aborted) setBusy(false);
     }
   }
@@ -250,6 +265,7 @@ export function AccountEntry() {
     loggingOut.current = previous;
     const signal = begin();
     accept(null);
+    setCheckFailed(false);
     setReady(false);
     setError('');
     setBusy(true);
@@ -273,18 +289,21 @@ export function AccountEntry() {
   }
   return (
     <main ref={page} className={styles.page}>
-      {session ? (
+      {session && (
         <Workspace
           key={session.sessionId}
           session={session}
           scope={scope.current}
+          inactive={checkFailed}
           onActivity={onActivity}
           onExpired={onExpired}
           onLogout={() => void signOut()}
         />
-      ) : ready ? (
+      )}
+      {!session && ready && (
         <CredentialsForm submit={(mode, input) => void signIn(mode, input)} disabled={busy} error={error} />
-      ) : (
+      )}
+      {((!session && !ready) || checkFailed) && (
         <div role="status">
           {error || (loggingOut.current ? '正在退出…' : '正在确认登录状态…')}
           {error && <Button onPress={() => void (loggingOut.current ? signOut() : check())}>重试</Button>}

@@ -8,6 +8,11 @@ interface Note {
   rawMarkdown: string;
   updatedAt: string;
 }
+interface Draft {
+  selected: Note | null;
+  title: string;
+  markdown: string;
+}
 export type WorkspaceRequest = <T>(path: string, method?: string, body?: object) => Promise<T>;
 
 export function AccountNotes({ request }: { request: WorkspaceRequest }) {
@@ -18,6 +23,8 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
+  const [drafts, setDrafts] = useState(() => new Map<string | null, Draft>());
+  const dirty = title !== (selected?.title ?? '') || markdown !== (selected?.rawMarkdown ?? '');
   const endpoint = '/api/knowledge/notes';
   useEffect(() => {
     let active = true;
@@ -41,11 +48,32 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
     setTitle(note?.title ?? '');
     setMarkdown(note?.rawMarkdown ?? '');
   }
+  function switchNote(note: Note | null) {
+    const previousId = selected?.id ?? null;
+    const nextId = note?.id ?? null;
+    if (nextId === previousId && dirty) return;
+    const draft = drafts.get(nextId);
+    if (dirty || draft) {
+      setDrafts(current => {
+        const next = new Map(current);
+        if (dirty) next.set(previousId, { selected, title, markdown });
+        next.delete(nextId);
+        return next;
+      });
+    }
+    if (draft) {
+      setSelected(draft.selected);
+      setTitle(draft.title);
+      setMarkdown(draft.markdown);
+    } else {
+      edit(note);
+    }
+  }
   async function open(id: string) {
     setError('');
     setLoading(true);
     try {
-      edit(await request<Note>(endpoint + '/' + encodeURIComponent(id)));
+      switchNote(await request<Note>(endpoint + '/' + encodeURIComponent(id)));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -74,14 +102,20 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
     <section className={styles.notes} aria-label="个人笔记">
       <div className={styles.list}>
         <h2>我的笔记</h2>
-        <Button onPress={() => edit(null)} isDisabled={loading}>
+        <Button
+          onPress={() => {
+            setError('');
+            switchNote(null);
+          }}
+          isDisabled={loading}
+        >
           新建笔记
         </Button>
         <ul>
           {notes.map(note => (
             <li key={note.id}>
               <Button variant="ghost" isDisabled={loading} onPress={() => void open(note.id)}>
-                {note.title}
+                {drafts.has(note.id) ? note.title + '（草稿）' : note.title}
               </Button>
             </li>
           ))}
@@ -94,6 +128,7 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
         <Button type="submit" variant="primary" isDisabled={loading || !title.trim()}>
           保存笔记
         </Button>
+        {dirty && <p role="status">有未保存的修改</p>}
         {error && (
           <div role="alert">
             {error}{' '}
