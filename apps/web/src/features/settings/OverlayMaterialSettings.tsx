@@ -9,6 +9,7 @@ import {
   ACCENT_COLORS,
   DIALOG_STYLES,
   FILE_ICON_STYLES,
+  type NotesIndexAppearance,
   type FileIconStyle,
   INSPECTOR_STYLES,
   STAGE_STYLES,
@@ -88,6 +89,16 @@ function ShellColorSetting({
 
 export function OverlayMaterialSettings() {
   const appearance = useNotesIndexAppearance();
+  return <AppearanceSettings appearance={appearance} onChange={setNotesIndexAppearance} />;
+}
+
+export function AppearanceSettings({
+  appearance,
+  onChange
+}: {
+  appearance: NotesIndexAppearance;
+  onChange: (patch: Partial<NotesIndexAppearance>) => void;
+}) {
   const { mode, overlayMaterial, dialogStyle, inspectorStyle, stageStyle, accentColor } = appearance;
   const topbarColorKey = mode === 'dark' ? 'topbarColorDark' : 'topbarColorLight';
   const railColorKey = mode === 'dark' ? 'railColorDark' : 'railColorLight';
@@ -126,7 +137,7 @@ export function OverlayMaterialSettings() {
               <SegmentedButton
                 aria-pressed={isThreeIslandPreset}
                 onPress={() =>
-                  setNotesIndexAppearance({
+                  onChange({
                     sidebarCard: true,
                     sidebarRounded: true,
                     inspectorStyle: 'float'
@@ -138,7 +149,7 @@ export function OverlayMaterialSettings() {
               <SegmentedButton
                 aria-pressed={isDockedPreset}
                 onPress={() =>
-                  setNotesIndexAppearance({
+                  onChange({
                     sidebarCard: false,
                     sidebarRounded: false,
                     inspectorStyle: 'docked'
@@ -155,28 +166,28 @@ export function OverlayMaterialSettings() {
           title="外栏背景"
           value={appearance[shellColorKey]}
           fallback={mode === 'dark' ? '#101114' : '#f1f2f5'}
-          onChange={value => setNotesIndexAppearance({ [shellColorKey]: value })}
+          onChange={value => onChange({ [shellColorKey]: value })}
         />
         <ShellColorSetting
           key={`topbar-${mode}`}
           title="顶部栏背景"
           value={appearance[topbarColorKey]}
           fallback={appearance[shellColorKey] ?? (mode === 'dark' ? '#101114' : '#f1f2f5')}
-          onChange={value => setNotesIndexAppearance({ [topbarColorKey]: value })}
+          onChange={value => onChange({ [topbarColorKey]: value })}
         />
         <ShellColorSetting
           key={`rail-${mode}`}
           title="左侧模块栏背景"
           value={appearance[railColorKey]}
           fallback={appearance[shellColorKey] ?? (mode === 'dark' ? '#101114' : '#f1f2f5')}
-          onChange={value => setNotesIndexAppearance({ [railColorKey]: value })}
+          onChange={value => onChange({ [railColorKey]: value })}
         />
         <ShellColorSetting
           key={`sidebar-${mode}`}
           title="上下文侧栏背景"
           value={appearance[sidebarColorKey]}
           fallback={mode === 'dark' ? '#1e2025' : '#fafafb'}
-          onChange={value => setNotesIndexAppearance({ [sidebarColorKey]: value })}
+          onChange={value => onChange({ [sidebarColorKey]: value })}
         />
         <div className={`${styles.settingRow} ${styles.materialRow}`}>
           <div className={styles.settingCopy}>
@@ -186,22 +197,13 @@ export function OverlayMaterialSettings() {
             </p>
           </div>
           <div className={`${styles.settingControl} ${styles.materialControl}`}>
-            <Switch
-              isSelected={appearance.sidebarCard}
-              onChange={sidebarCard => setNotesIndexAppearance({ sidebarCard })}
-            >
+            <Switch isSelected={appearance.sidebarCard} onChange={sidebarCard => onChange({ sidebarCard })}>
               独立间距
             </Switch>
-            <Switch
-              isSelected={appearance.sidebarRounded}
-              onChange={sidebarRounded => setNotesIndexAppearance({ sidebarRounded })}
-            >
+            <Switch isSelected={appearance.sidebarRounded} onChange={sidebarRounded => onChange({ sidebarRounded })}>
               四角圆角
             </Switch>
-            <Switch
-              isSelected={appearance.sidebarBorder}
-              onChange={sidebarBorder => setNotesIndexAppearance({ sidebarBorder })}
-            >
+            <Switch isSelected={appearance.sidebarBorder} onChange={sidebarBorder => onChange({ sidebarBorder })}>
               细边线
             </Switch>
           </div>
@@ -220,7 +222,7 @@ export function OverlayMaterialSettings() {
                 <SegmentedButton
                   key={style}
                   aria-pressed={inspectorStyle === style}
-                  onPress={() => setNotesIndexAppearance({ inspectorStyle: style })}
+                  onPress={() => onChange({ inspectorStyle: style })}
                 >
                   {INSPECTOR_STYLE_LABELS[style]}
                 </SegmentedButton>
@@ -241,7 +243,7 @@ export function OverlayMaterialSettings() {
                 <SegmentedButton
                   key={style}
                   aria-pressed={stageStyle === style}
-                  onPress={() => setNotesIndexAppearance({ stageStyle: style })}
+                  onPress={() => onChange({ stageStyle: style })}
                 >
                   {STAGE_STYLE_LABELS[style]}
                 </SegmentedButton>
@@ -260,7 +262,7 @@ export function OverlayMaterialSettings() {
                 <SegmentedButton
                   key={style}
                   aria-pressed={appearance.fileIconStyle === style}
-                  onPress={() => setNotesIndexAppearance({ fileIconStyle: style })}
+                  onPress={() => onChange({ fileIconStyle: style })}
                 >
                   {FILE_ICON_LABELS[style]}
                 </SegmentedButton>
@@ -279,7 +281,7 @@ export function OverlayMaterialSettings() {
                 <SegmentedButton
                   key={color}
                   aria-pressed={accentColor === color}
-                  onPress={() => setNotesIndexAppearance({ accentColor: color })}
+                  onPress={() => onChange({ accentColor: color })}
                 >
                   {ACCENT_COLOR_LABELS[color]}
                 </SegmentedButton>
@@ -296,13 +298,13 @@ export function OverlayMaterialSettings() {
             <SegmentedControl aria-label="浮层材质">
               <SegmentedButton
                 aria-pressed={overlayMaterial === 'paper'}
-                onPress={() => setNotesIndexAppearance({ overlayMaterial: 'paper' })}
+                onPress={() => onChange({ overlayMaterial: 'paper' })}
               >
                 素净纸白
               </SegmentedButton>
               <SegmentedButton
                 aria-pressed={overlayMaterial === 'acrylic'}
-                onPress={() => setNotesIndexAppearance({ overlayMaterial: 'acrylic' })}
+                onPress={() => onChange({ overlayMaterial: 'acrylic' })}
               >
                 磨砂亚克力
               </SegmentedButton>
@@ -350,7 +352,7 @@ export function OverlayMaterialSettings() {
                 <SegmentedButton
                   key={style}
                   aria-pressed={dialogStyle === style}
-                  onPress={() => setNotesIndexAppearance({ dialogStyle: style })}
+                  onPress={() => onChange({ dialogStyle: style })}
                 >
                   {DIALOG_STYLE_LABELS[style]}
                 </SegmentedButton>

@@ -1,3 +1,4 @@
+import { accountSettingsTests } from './account-settings.test.js';
 import { accountWorkspaceTests } from './account-workspace.test.js';
 import { accountSessionTests } from './account-session.test.js';
 import { accountDirectoryTests } from './account-directory.test.js';
@@ -136,6 +137,7 @@ import { aiConversationPostgresTests } from './ai-conversation-postgres.test.js'
 const tests = [
   ...accountDirectoryTests,
   ...accountWorkspaceTests,
+  ...accountSettingsTests,
   ...accountSessionTests,
   ...pdfMaterialsTests,
   ...taskWorkspaceServiceTests,

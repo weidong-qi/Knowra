@@ -43,7 +43,7 @@ async function matchesPassword(password: string, stored?: string) {
   return Boolean(expected && timingSafeEqual(actual, Buffer.from(expected, 'hex')));
 }
 
-export function createAccountDirectory(root: string) {
+export function createAccountDirectory(root: string, { providerFetch }: { providerFetch?: typeof fetch } = {}) {
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const configuredRoot = path.resolve(root);
   const canonicalRoot = fs.realpathSync(root);
@@ -162,6 +162,7 @@ export function createAccountDirectory(root: string) {
         storageRootDir: directory,
         uploadsDir: path.join(directory, 'uploads'),
         ownerId: accountId,
+        providerFetch,
         accountCredentialFile: path.resolve(canonicalRoot, 'credentials', account.id, 'model.json')
       });
       const { knowledge } = context.http;
