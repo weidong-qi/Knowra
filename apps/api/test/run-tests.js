@@ -1,3 +1,4 @@
+import { accountDirectoryTests } from './account-directory.test.js';
 import { pdfMaterialsTests } from './pdf-materials.test.js';
 import { taskWorkspaceCommitGuardTests } from './task-workspace-commit-guard.test.js';
 import { taskWorkspaceDiskIdentityTests } from './task-workspace-disk-identity.test.js';
@@ -131,6 +132,7 @@ import { coreOperationPostgresTests } from './core-operation-postgres.test.js';
 import { aiConversationPostgresTests } from './ai-conversation-postgres.test.js';
 
 const tests = [
+  ...accountDirectoryTests,
   ...pdfMaterialsTests,
   ...taskWorkspaceServiceTests,
   ...taskWorkspaceHttpTests,
