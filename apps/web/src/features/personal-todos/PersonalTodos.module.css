@@ -1,4 +1,4 @@
-/* 个人待办：Things 3 式温润留白与列表流 + 自然周日历 + 流式主详分栏。 */
+/* 个人待办工作区 */
 .panel {
   container-type: inline-size;
   display: flex;
@@ -131,10 +131,14 @@
 
 /* 主-详流式分栏 */
 .content {
+  --todo-card-gap: 10px;
+  --todo-row-inset: 16px;
+  --todo-step-indent: 24px;
   flex: 1;
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  background: var(--ni-chrome);
 }
 .stage {
   width: min(100%, 1060px);
@@ -153,7 +157,7 @@
   margin-top: -12px;
 }
 .standaloneQuickAdd[data-attached] {
-  margin-top: -20px;
+  margin-top: calc(var(--todo-card-gap) - 28px);
 }
 .quickAddWrap {
   display: flex;
@@ -249,7 +253,7 @@
   align-items: center;
   gap: 10px;
   min-height: 36px;
-  padding-left: calc(10px + 28px + var(--depth, 0) * 26px);
+  padding-left: calc(var(--todo-row-inset) + 5px + var(--depth, 0) * var(--todo-step-indent));
   padding-right: 10px;
   color: var(--ni-ink-3);
 }
@@ -257,7 +261,7 @@
   color: var(--ni-accent);
 }
 
-/* 无框温润分组：对齐参考图1的大标题与清晰层级 */
+/* 今日安排与计划日期分组 */
 .group {
   display: flex;
   flex-direction: column;
@@ -321,28 +325,38 @@
   gap: 6px;
   margin-left: auto;
 }
-.groupBody {
+.groupBody,
+.tree {
   display: flex;
   flex-direction: column;
 }
+.groupBody,
+.tree:not([data-nested]) {
+  gap: var(--todo-card-gap);
+}
 
-/* 待办行：舒展间距 + 柔和底线 + 圆角微方框 */
+/* 每条顶层待办和展开的步骤共用一张卡片。 */
+.todoCard {
+  min-width: 0;
+  border-radius: var(--radius-panel);
+  background: var(--ni-surf);
+  box-shadow: 0 1px 3px var(--ni-fill-2);
+}
 .row {
   position: relative;
-  min-height: 54px;
+  min-height: 58px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 10px 10px calc(10px + var(--depth, 0) * 26px);
-  border-radius: 10px;
+  padding: 10px var(--todo-row-inset);
+  padding-inline-start: calc(var(--todo-row-inset) + var(--depth, 0) * var(--todo-step-indent));
+  border-radius: var(--radius-panel);
   transition: background-color 0.12s ease;
 }
-.row::after {
+.tree[data-nested] .row::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0 var(--todo-row-inset) auto calc(var(--todo-row-inset) + var(--depth) * var(--todo-step-indent));
   height: 1px;
   background: var(--ni-line);
   pointer-events: none;
@@ -355,13 +369,10 @@
 .row[data-selected] {
   background: var(--ni-accent-soft);
 }
-.expander,
-.expanderSpace {
-  flex: none;
-  width: 22px;
-  height: 22px;
-}
 .expander {
+  flex: none;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   border: 0;
@@ -371,17 +382,18 @@
   cursor: pointer;
 }
 .expander > svg {
+  transform: rotate(90deg);
   transition: transform 0.14s ease;
 }
 .expander[aria-expanded='true'] > svg {
-  transform: rotate(90deg);
+  transform: rotate(-90deg);
 }
 .expander[data-hovered] {
   background: var(--ni-press);
   color: var(--ni-ink);
 }
 
-/* 圆角微方勾选框（19x19，rx=5），支持缩放反馈 */
+/* 任务完成圆环 */
 .check {
   flex: none;
   width: 24px;
@@ -390,7 +402,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 50%;
   background: transparent;
   cursor: pointer;
   transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -398,10 +410,10 @@
 .check:active {
   transform: scale(0.86);
 }
-.check svg rect {
+.check svg circle {
   fill: var(--ni-surf);
-  stroke: var(--ni-ink-4);
-  stroke-width: 1.5;
+  stroke: var(--ni-accent-ink);
+  stroke-width: 1.8;
   transition:
     fill 0.16s ease,
     stroke 0.16s ease;
@@ -414,16 +426,17 @@
   stroke-linejoin: round;
   transition: stroke 0.16s ease;
 }
-.check[data-hovered] svg rect {
+.check[data-hovered] svg circle {
   stroke: var(--ni-accent);
 }
 .check[data-hovered] svg path {
   stroke: color-mix(in srgb, var(--ni-accent) 55%, transparent);
 }
-.check[data-paused] svg rect {
+.check[data-paused] svg circle {
+  stroke: var(--ni-ink-3);
   stroke-dasharray: 3 2.5;
 }
-.check[aria-checked='true'] svg rect {
+.check[aria-checked='true'] svg circle {
   fill: var(--ni-accent);
   stroke: var(--ni-accent);
 }
@@ -532,6 +545,9 @@
   color: var(--ni-ink-3);
   font-size: 12px;
 }
+.rowMeta:empty {
+  display: none;
+}
 .planChip,
 .progressChip {
   display: inline-flex;
@@ -557,6 +573,7 @@
 .progressChip {
   padding: 0 4px;
   color: var(--ni-ink-3);
+  font-size: 12px;
 }
 .progressTrack {
   position: relative;
@@ -587,6 +604,11 @@
 }
 
 /* 普通行悬停浮现操作 */
+.rowEnd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .rowActions {
   flex: none;
   display: flex;
@@ -614,25 +636,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* 子任务树与柔和引导线 */
-.tree {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-.tree[data-nested] {
-  position: relative;
-}
-.tree[data-nested]::before {
-  content: '';
-  position: absolute;
-  top: 4px;
-  bottom: 10px;
-  left: 20px;
-  width: 1px;
-  background: var(--ni-line);
 }
 
 /* 计划页：无外框自然周日历条（左右翻周 + 7列均匀铺满对齐内容区） */
@@ -1429,6 +1432,31 @@
   .dayPill {
     width: 100%;
     padding: 8px 2px;
+  }
+}
+
+@container (max-width: 600px) {
+  .content {
+    --todo-row-inset: 12px;
+    --todo-step-indent: 12px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .rowEnd {
+    grid-area: 1 / 3;
+  }
+  .rowMeta,
+  .carryoverActions {
+    grid-column: 2 / -1;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .rowTitleText {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

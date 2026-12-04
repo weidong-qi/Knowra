@@ -49,35 +49,34 @@ function TreeNode({
   const [expanded, setExpanded] = useState(todo.status !== 'done');
   const [adding, setAdding] = useState(false);
   return (
-    <>
-      <TodoRow
-        todo={todo}
-        index={index}
-        selectedId={selectedId}
-        depth={depth}
-        expanded={hasChildren || adding ? expanded : undefined}
-        onToggleExpanded={hasChildren || adding ? () => setExpanded(value => !value) : undefined}
-        trailing={
-          !hasChildren && !adding && !todo.archivedAt && depth < 3 && todo.status !== 'done' ? (
-            <Button
-              size="mini"
-              shape="square"
-              variant="ghost"
-              className={styles.addChildButton}
-              aria-label={`给「${todo.title}」添加步骤`}
-              onPress={() => {
-                setAdding(true);
-                setExpanded(true);
-              }}
-            >
-              ＋步骤
-            </Button>
-          ) : null
-        }
-      />
+    <TodoRow
+      todo={todo}
+      index={index}
+      selectedId={selectedId}
+      depth={depth}
+      expanded={hasChildren || adding ? expanded : undefined}
+      onToggleExpanded={hasChildren || adding ? () => setExpanded(value => !value) : undefined}
+      trailing={
+        !hasChildren && !adding && !todo.archivedAt && depth < 3 && todo.status !== 'done' ? (
+          <Button
+            size="mini"
+            shape="square"
+            variant="ghost"
+            className={styles.addChildButton}
+            aria-label={`给「${todo.title}」添加步骤`}
+            onPress={() => {
+              setAdding(true);
+              setExpanded(true);
+            }}
+          >
+            ＋步骤
+          </Button>
+        ) : null
+      }
+    >
       {(hasChildren || adding) && expanded ? (
         <TodoTree parent={todo} index={index} selectedId={selectedId} depth={depth + 1} />
       ) : null}
-    </>
+    </TodoRow>
   );
 }
