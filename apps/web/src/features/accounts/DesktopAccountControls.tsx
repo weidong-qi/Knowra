@@ -5,17 +5,20 @@ import type { WorkspaceRequest } from './AccountNotes';
 interface SyncStatus {
   phase: string;
   pendingEntities: number;
+  revision: string;
   message?: string;
 }
 const syncPath = '/api/desktop-account/sync';
 export function DesktopAccountControls({
   username,
   request,
-  onLogout
+  onLogout,
+  onRevision
 }: {
   username: string;
   request: WorkspaceRequest;
   onLogout(): void;
+  onRevision(revision: string): void;
 }) {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [dialog, setDialog] = useState<'logout' | 'reauth' | null>(null);
@@ -30,13 +33,14 @@ export function DesktopAccountControls({
         const next = await request<SyncStatus>(syncPath, method);
         if (current === sequence.current) {
           setStatus(next);
+          onRevision(next.revision);
           setError('');
         }
       } catch (e) {
         if (current === sequence.current) setError((e as Error).message);
       }
     },
-    [request]
+    [request, onRevision]
   );
   useEffect(() => {
     void readStatus();

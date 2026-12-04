@@ -99,6 +99,7 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
     [sessionId, scope, onExpired]
   );
   const { preferences, update, pending, error, refresh } = useAccountPreferences(session.id, request);
+  const [workspaceRevision, setWorkspaceRevision] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(readNotesSidebarPreference);
   const appearance = notesIndexAppearanceProps(preferences.appearance);
@@ -181,7 +182,12 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
             账号设置
           </Button>
           {session.desktop ? (
-            <DesktopAccountControls username={session.username} request={request} onLogout={onLogout} />
+            <DesktopAccountControls
+              username={session.username}
+              request={request}
+              onLogout={onLogout}
+              onRevision={setWorkspaceRevision}
+            />
           ) : (
             <Button onPress={onLogout}>退出登录</Button>
           )}
@@ -194,7 +200,7 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
           </p>
         )}
         <div hidden={settingsOpen}>
-          <AccountNotes request={request} readFile={readFile} sidebarOpen={sidebarOpen} />
+          <AccountNotes request={request} readFile={readFile} sidebarOpen={sidebarOpen} revision={workspaceRevision} />
         </div>
       </div>
     </ScopedAppearanceProvider>

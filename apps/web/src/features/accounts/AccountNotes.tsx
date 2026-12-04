@@ -19,9 +19,11 @@ export type WorkspaceRequest = <T>(
 export function AccountNotes({
   request,
   readFile,
-  sidebarOpen
+  sidebarOpen,
+  revision
 }: {
   sidebarOpen: boolean;
+  revision: string;
   request: WorkspaceRequest;
   readFile: (path: string) => Promise<Blob>;
 }) {
@@ -29,13 +31,14 @@ export function AccountNotes({
   const [selected, setSelected] = useState<Note | null>(null);
   const [title, setTitle] = useState('');
   const [markdown, setMarkdown] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [editing, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [loadingList, setLoadingList] = useState(true);
   const [attempt, retry] = useState(0);
+  const loading = editing || loadingList;
   const endpoint = '/api/knowledge/notes';
   useEffect(() => {
     let active = true;
-    setLoading(true);
     request<Note[]>(endpoint)
       .then(list => {
         if (active) setNotes(list);
@@ -44,12 +47,12 @@ export function AccountNotes({
         if (active) setError(e.message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadingList(false);
       });
     return () => {
       active = false;
     };
-  }, [request, attempt]);
+  }, [request, attempt, revision]);
   function edit(note: Note | null) {
     setSelected(note);
     setTitle(note?.title ?? '');

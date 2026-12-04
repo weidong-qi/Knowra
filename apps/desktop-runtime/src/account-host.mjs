@@ -41,7 +41,9 @@ export async function startAccountHost({
         if (error.statusCode !== 401) remaining.push(old);
       }
     }
-    if (remaining.length !== saved.revocations.length) await persist({ ...saved, revocations: remaining });
+    // 撤销本身是幂等的。清理已撤销项写盘失败时，下次登录仍可重试。
+    if (remaining.length !== saved.revocations.length)
+      await persist({ ...saved, revocations: remaining }).catch(() => {});
   }
   const pending = new Set();
   const secret = randomBytes(32).toString('hex');
@@ -153,8 +155,13 @@ export async function startAccountHost({
     if (method === 'POST' && pathname === '/api/auth/logout') {
       await change(async () => {
         await persist({ active: null, revocations: [...saved.revocations, saved.active] });
+        try {
+          await profile.close();
+        } catch (error) {
+          closing = true;
+          throw error;
+        }
         active = null;
-        await profile.close();
         await flushRevocations();
       });
       return sendJson(response, 200, { data: null });

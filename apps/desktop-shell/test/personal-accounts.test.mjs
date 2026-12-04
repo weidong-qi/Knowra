@@ -92,6 +92,11 @@ test('候选 Mac 应用用钥匙串恢复离线账号，取消退出及换号均
       await expect
         .poll(async () => (await a.data('/api/knowledge/notes')).map(note => note.title))
         .toEqual(['只属于甲']);
+      await page.getByLabel('正文').fill('编辑中的草稿');
+      await a.data('/api/knowledge/notes', 'POST', { title: '另一台设备新建', rawMarkdown: '云端正文' });
+      await page.getByRole('button', { name: '立即同步' }).click();
+      await expect(page.getByRole('button', { name: '另一台设备新建' })).toBeVisible({ timeout: 15000 });
+      await expect(page.getByLabel('正文')).toHaveValue('编辑中的草稿');
       assert.deepEqual(await b.data('/api/knowledge/notes'), []);
     } finally {
       try {

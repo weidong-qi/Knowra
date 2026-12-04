@@ -101,7 +101,7 @@ export function openAccountProfile({ root, origin, device, fetcher, autoSync = t
   };
   const publicStatus = () => {
     const { phase, error, pendingEntities, safetyPaused } = sync.status();
-    return { phase, pendingEntities, safetyPaused, message: error?.message };
+    return { phase, pendingEntities, safetyPaused, revision: store.getEntityCacheKey(), message: error?.message };
   };
   async function dispatch(request, response, pathname) {
     authorize();
@@ -171,7 +171,6 @@ export function openAccountProfile({ root, origin, device, fetcher, autoSync = t
       if (next.id !== account.id) throw new Error('请使用当前账号重新认证。');
       credential = next;
     },
-    hasBaseline,
     async bootstrap() {
       if (!hasBaseline()) {
         await sync.sync();
@@ -179,7 +178,6 @@ export function openAccountProfile({ root, origin, device, fetcher, autoSync = t
           throw createAppError('ACCOUNT_BASELINE_UNAVAILABLE', '首次打开需要联网下载账号资料，请重试。', 503);
       }
     },
-    revoke: () => cloud('/api/auth/device/revoke', { method: 'POST', signal: AbortSignal.timeout(2500) }),
     sync: () => sync.sync(),
     dispatch(request, response, pathname) {
       const work = dispatch(request, response, pathname);
@@ -189,9 +187,8 @@ export function openAccountProfile({ root, origin, device, fetcher, autoSync = t
     async close() {
       closing = true;
       // 完成已经接纳的本地写入；同步引擎沿用自己的回执和不确定结果恢复机制。
-      await Promise.allSettled([...requests]);
-      await sync.close();
       scope.abort();
+      await Promise.all([sync.close(), Promise.allSettled([...requests])]);
       await services.recoverAi;
       await services.closeAi();
       store.close();
