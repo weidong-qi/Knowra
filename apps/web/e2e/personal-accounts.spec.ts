@@ -27,17 +27,22 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     distRoot: fileURLToPath(new URL('../dist/', import.meta.url))
   });
   const origin = await listen(web);
-  const launch = () =>
-    chromium.launchPersistentContext(path.join(root, 'browser'), {
+  const launch = async () => {
+    const browser = await chromium.launchPersistentContext(path.join(root, 'browser'), {
       channel: 'chrome',
       chromiumSandbox: true,
       serviceWorkers: 'block'
     });
+    browser.setDefaultTimeout(12_000);
+    browser.setDefaultNavigationTimeout(15_000);
+    browser.on('weberror', event => console.error('账号页面异常', event.error().message));
+    return browser;
+  };
   let context = await launch();
   async function credentials(page: Page, username: string, register: boolean) {
     if (register) await page.getByRole('button', { name: '注册新账号' }).click();
     await page.getByLabel('用户名').fill(username);
-    await page.getByLabel('密码', { exact: true }).fill('synthetic-password');
+    await page.getByLabel(/^密码/).fill('synthetic-password');
     await page.getByRole('button', { name: register ? '注册' : '登录', exact: true }).click();
     await expect(page.getByRole('heading', { name: '个人工作区' })).toBeVisible();
   }

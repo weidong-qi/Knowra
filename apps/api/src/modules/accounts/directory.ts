@@ -89,7 +89,7 @@ export function createAccountDirectory(root: string) {
         fs.mkdirSync(staging, { mode: 0o700 });
         try {
           for (const child of ['uploads', 'exports', 'temp']) fs.mkdirSync(path.join(staging, child));
-          openLibrary(account, staging, false).createDefaultKnowledgeSpace({});
+          openLibrary(account, staging, false).createDefaultKnowledgeSpace();
           fs.renameSync(staging, account.location);
         } finally {
           fs.rmSync(staging, { recursive: true, force: true });
