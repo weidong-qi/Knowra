@@ -1,3 +1,4 @@
+import { AccountEntry } from './features/accounts/AccountEntry';
 import { installDesktopLifecycle } from './app/desktopLifecycle';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -29,9 +30,13 @@ function Root() {
 createRoot(rootElement).render(
   <StrictMode>
     <AppErrorBoundary>
-      <AppProviders>
-        <Root />
-      </AppProviders>
+      {document.documentElement.hasAttribute('data-personal-accounts') ? (
+        <AccountEntry />
+      ) : (
+        <AppProviders>
+          <Root />
+        </AppProviders>
+      )}
     </AppErrorBoundary>
   </StrictMode>
 );

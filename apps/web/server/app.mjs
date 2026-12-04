@@ -2,7 +2,13 @@ import http from 'node:http';
 import { proxyApiRequest } from './api-proxy.mjs';
 import { serveV4Asset } from './static-assets.mjs';
 
-export function createV4WebServer({ distRoot, getApiOrigin, allowedOrigins = [], trustProxy = false }) {
+export function createV4WebServer({
+  distRoot,
+  getApiOrigin,
+  allowedOrigins = [],
+  trustProxy = false,
+  personalAccounts = Boolean(process.env.KNOWRA_ACCOUNTS_DIR?.trim())
+}) {
   return http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
@@ -12,7 +18,7 @@ export function createV4WebServer({ distRoot, getApiOrigin, allowedOrigins = [],
       }
       if (
         ['GET', 'HEAD'].includes(request.method) &&
-        serveV4Asset({ request, response, pathname: url.pathname, distRoot })
+        serveV4Asset({ request, response, pathname: url.pathname, distRoot, personalAccounts })
       ) {
         return;
       }

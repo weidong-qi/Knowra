@@ -94,13 +94,16 @@ async function buildProxyResponseHeaders(upstream) {
     }
   }
   const decoded = encoded;
-  return Object.fromEntries(
+  const headers = Object.fromEntries(
     [...upstream.headers.entries()].filter(
       ([key]) =>
-        !['connection', 'transfer-encoding'].includes(key) &&
+        !['connection', 'transfer-encoding', 'set-cookie'].includes(key) &&
         !(decoded && ['content-encoding', 'content-length'].includes(key))
     )
   );
+  const cookies = upstream.headers.getSetCookie();
+  if (cookies.length) headers['set-cookie'] = cookies;
+  return headers;
 }
 
 function shouldSendBody(method) {
