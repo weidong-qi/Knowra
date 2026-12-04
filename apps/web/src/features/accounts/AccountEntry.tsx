@@ -1,6 +1,7 @@
 import { ScopedAppearanceProvider } from '../../components/ui/overlay/ScopedAppearance';
 import { notesIndexAppearanceProps } from '../notes/NotesIndexAppearance';
 import { readNotesSidebarPreference, writeNotesSidebarPreference } from '../settings/preferences';
+import { DesktopAccountControls } from './DesktopAccountControls';
 import { AccountSettings } from './AccountSettings';
 import { useAccountPreferences } from './useAccountPreferences';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
@@ -179,7 +180,11 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
           <Button aria-expanded={settingsOpen} onPress={() => setSettingsOpen(!settingsOpen)}>
             账号设置
           </Button>
-          <Button onPress={onLogout}>退出登录</Button>
+          {session.desktop ? (
+            <DesktopAccountControls username={session.username} request={request} onLogout={onLogout} />
+          ) : (
+            <Button onPress={onLogout}>退出登录</Button>
+          )}
         </header>
         {settingsOpen && <AccountSettings preferences={preferences} update={update} request={request} />}
         {pending > 0 && <p role="status">正在保存账号偏好…</p>}

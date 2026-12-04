@@ -1,3 +1,4 @@
+import { accountDeviceTests } from './account-devices.test.js';
 import { accountSettingsTests } from './account-settings.test.js';
 import { accountWorkspaceTests } from './account-workspace.test.js';
 import { accountSessionTests } from './account-session.test.js';
@@ -138,6 +139,7 @@ const tests = [
   ...accountDirectoryTests,
   ...accountWorkspaceTests,
   ...accountSettingsTests,
+  ...accountDeviceTests,
   ...accountSessionTests,
   ...pdfMaterialsTests,
   ...taskWorkspaceServiceTests,
