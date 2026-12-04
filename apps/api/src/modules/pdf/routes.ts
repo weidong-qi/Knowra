@@ -100,7 +100,7 @@ export async function handlePdfRoute({ request, response, url, pdf }: PdfRouteCo
       'X-Content-Type-Options': 'nosniff',
       'Accept-Ranges': 'bytes',
       ETag: etag,
-      'Cache-Control': 'private, no-cache',
+      'Cache-Control': response.getHeader?.('Cache-Control') ?? 'private, no-cache',
       'Content-Disposition': `${regularFile ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
       'Content-Length': range ? range.end - range.start + 1 : (attachment.size as number),
       ...(range ? { 'Content-Range': `bytes ${range.start}-${range.end}/${attachment.size}` } : {})

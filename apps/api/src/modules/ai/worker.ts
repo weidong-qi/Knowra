@@ -492,7 +492,7 @@ export function createAiWorker({
       controllers.delete(jobId);
     }
   }
-  return { run, cancel, recover };
+  return { isBusy: () => controllers.size > 0, run, cancel, recover };
 }
 
 function safeIdentifier(value: unknown) {

@@ -23,6 +23,7 @@ export function createPdfService({
   knowledge,
   uploadsDir,
   storageRootDir,
+  archiveDirectories,
   ownerId,
   maintenanceGate = null,
   beforeImport = async () => {}
@@ -61,6 +62,7 @@ export function createPdfService({
       files,
       ownerId,
       storageRootDir,
+      archiveDirectories,
       maintenanceGate,
       beforeImport,
       postgres

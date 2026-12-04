@@ -1,3 +1,4 @@
+import { AccountAttachments } from './AccountAttachments';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, TextAreaField, TextField } from '../../components/ui';
 import styles from './Accounts.module.css';
@@ -10,7 +11,13 @@ interface Note {
 }
 export type WorkspaceRequest = <T>(path: string, method?: string, body?: object) => Promise<T>;
 
-export function AccountNotes({ request }: { request: WorkspaceRequest }) {
+export function AccountNotes({
+  request,
+  readFile
+}: {
+  request: WorkspaceRequest;
+  readFile: (path: string) => Promise<Blob>;
+}) {
   const [notes, setNotes] = useState<Pick<Note, 'id' | 'title'>[]>([]);
   const [selected, setSelected] = useState<Note | null>(null);
   const [title, setTitle] = useState('');
@@ -94,6 +101,9 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
         <Button type="submit" variant="primary" isDisabled={loading || !title.trim()}>
           保存笔记
         </Button>
+        {selected && (
+          <AccountAttachments key={selected.id} noteId={selected.id} request={request} readFile={readFile} />
+        )}
         {error && (
           <div role="alert">
             {error}{' '}
