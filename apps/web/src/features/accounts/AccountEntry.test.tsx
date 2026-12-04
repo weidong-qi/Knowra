@@ -83,7 +83,7 @@ it('登录中止在途的会话校验后立即显示已登录工作区', async (
     })
   );
   render(<AccountEntry />);
-  const login = await screen.findByRole('button', { name: '登录', exact: true });
+  const login = await screen.findByRole('button', { name: '登录' });
   fireEvent(window, new StorageEvent('storage', { key: 'knowra-account-session-change' }));
   expect(screen.getByRole('main')).toHaveAttribute('data-checking');
   fireEvent.change(screen.getByRole('textbox', { name: '用户名' }), { target: { value: '甲' } });
