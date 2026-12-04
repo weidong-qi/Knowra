@@ -37,6 +37,12 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       {
+        name: 'knowra-personal-accounts-dev',
+        apply: 'serve',
+        transformIndexHtml: html =>
+          env.KNOWRA_ACCOUNTS_DIR?.trim() ? html.replace('<html ', '<html data-personal-accounts ') : html
+      },
+      {
         name: 'knowra-pdf-assets',
         configureServer(server) {
           server.middlewares.use('/pdf-assets/', (request, response, next) => {

@@ -1,0 +1,76 @@
+import { chromium, expect, test, type Page } from '@playwright/test';
+import type { Server } from 'node:http';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createAccountDirectory } from '../../api/src/modules/accounts/directory.ts';
+import { createServer } from '../../api/src/server.ts';
+import { createV4WebServer } from '../server/app.mjs';
+
+async function listen(server: Server) {
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('未取得临时端口');
+  return 'http://127.0.0.1:' + address.port;
+}
+
+test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退出并切换账号', async () => {
+  test.setTimeout(90000);
+  const root = mkdtempSync(path.join(tmpdir(), 'knowra-account-browser-'));
+  const accounts = createAccountDirectory(path.join(root, 'accounts'));
+  const api = createServer({ accounts, secureCookies: false });
+  const apiOrigin = await listen(api);
+  const web = createV4WebServer({
+    getApiOrigin: () => apiOrigin,
+    personalAccounts: true,
+    distRoot: fileURLToPath(new URL('../dist/', import.meta.url))
+  });
+  const origin = await listen(web);
+  const launch = () =>
+    chromium.launchPersistentContext(path.join(root, 'browser'), {
+      channel: 'chrome',
+      chromiumSandbox: true,
+      serviceWorkers: 'block'
+    });
+  let context = await launch();
+  async function credentials(page: Page, username: string, register: boolean) {
+    if (register) await page.getByRole('button', { name: '注册新账号' }).click();
+    await page.getByLabel('用户名').fill(username);
+    await page.getByLabel('密码', { exact: true }).fill('synthetic-password');
+    await page.getByRole('button', { name: register ? '注册' : '登录', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '个人工作区' })).toBeVisible();
+  }
+  try {
+    let page = await context.newPage();
+    await page.goto(origin);
+    await credentials(page, '测试甲', true);
+    await page.getByLabel('笔记标题').fill('甲的合成笔记');
+    await page.getByLabel('正文').fill('只属于甲的正文');
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await expect(page.getByRole('button', { name: '甲的合成笔记' })).toBeVisible();
+    await context.close();
+    context = await launch();
+    page = await context.newPage();
+    await page.goto(origin);
+    await page.getByRole('button', { name: '甲的合成笔记' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('只属于甲的正文');
+    await page.goto(origin + '/?second=1');
+    await page.getByRole('button', { name: '退出登录' }).click();
+    await expect(page.getByRole('heading', { name: '登录知境' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: '登录知境' })).toBeVisible();
+    await expect(page.getByText('甲的合成笔记')).toHaveCount(0);
+    await credentials(page, '测试乙', true);
+    await expect(page.getByText('还没有笔记')).toBeVisible();
+    await page.getByRole('button', { name: '退出登录' }).click();
+    await credentials(page, '测试甲', false);
+    await page.getByRole('button', { name: '甲的合成笔记' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('只属于甲的正文');
+  } finally {
+    await context.close();
+    for (const server of [web, api]) await new Promise<void>(resolve => server.close(() => resolve()));
+    accounts.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
