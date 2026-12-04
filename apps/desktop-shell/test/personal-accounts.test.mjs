@@ -48,7 +48,7 @@ test('候选 Mac 应用用钥匙串恢复离线账号，取消退出及换号均
     };
     const login = async (page, name) => {
       await page.getByLabel('用户名').fill(name);
-      await page.getByLabel('密码', { exact: true }).fill('synthetic-password');
+      await page.getByLabel(/^密码/).fill('synthetic-password');
       await page.getByRole('button', { name: '登录', exact: true }).click();
       await expect(page.getByRole('heading', { name: '个人工作区' })).toBeVisible();
     };
