@@ -1,8 +1,8 @@
 .page {
   height: 100dvh;
   overflow: auto;
-  background: var(--ni-chrome);
-  color: var(--ni-ink);
+  background: var(--surface-chrome);
+  color: var(--text-primary);
   display: grid;
   align-content: start;
   padding: clamp(20px, 6vw, 72px);
@@ -20,7 +20,7 @@
 .form,
 .workspace,
 .list {
-  background: var(--ni-surf);
+  background: var(--surface-page);
   padding: 24px;
   border-radius: var(--radius-panel);
 }
