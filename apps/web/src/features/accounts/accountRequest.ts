@@ -13,13 +13,7 @@ export class AccountRequestError extends Error {
   }
 }
 
-export async function accountRequest<T>(
-  path: string,
-  signal: AbortSignal,
-  method = 'GET',
-  sessionId?: string,
-  body?: object
-): Promise<T> {
+async function accountFetch(path: string, signal: AbortSignal, method = 'GET', sessionId?: string, body?: object) {
   const response = await fetch(path, {
     method,
     signal,
@@ -31,8 +25,29 @@ export async function accountRequest<T>(
     },
     body: body ? JSON.stringify(body) : undefined
   });
-  const payload = await response.json();
+  if (!response.ok) {
+    const payload = await response.json();
+    signal.throwIfAborted();
+    throw new AccountRequestError(response.status, payload.error?.message ?? '请求未完成，请重试。');
+  }
+  return response;
+}
+
+export async function accountRequest<T>(
+  path: string,
+  signal: AbortSignal,
+  method = 'GET',
+  sessionId?: string,
+  body?: object
+): Promise<T> {
+  const payload = await (await accountFetch(path, signal, method, sessionId, body)).json();
   signal.throwIfAborted();
-  if (!response.ok) throw new AccountRequestError(response.status, payload.error?.message ?? '请求未完成，请重试。');
+
   return payload.data as T;
+}
+
+export async function accountFile(path: string, signal: AbortSignal, sessionId: string) {
+  const file = await (await accountFetch(path, signal, 'GET', sessionId)).blob();
+  signal.throwIfAborted();
+  return file;
 }

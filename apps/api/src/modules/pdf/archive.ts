@@ -52,6 +52,7 @@ export function createPdfArchive({
   files,
   ownerId,
   storageRootDir,
+  archiveDirectories,
   maintenanceGate = null,
   beforeImport = async () => {}
 }: PdfArchiveOptions) {
@@ -59,8 +60,11 @@ export function createPdfArchive({
   // 客户端在拿到 token 前放弃的预检操作：晚到的检查结果直接丢弃，避免占用待确认名额。
   const abandoned = new Map<string, number>();
   const uploadsDir = files.fileManager.getManagedUploadsDirectory();
-  const exportsDir = path.resolve(storageRootDir, process.env.STORAGE_EXPORTS_DIR || 'storage/exports');
-  const tempRoot = path.resolve(storageRootDir, process.env.STORAGE_TEMP_DIR || 'storage/temp');
+  const exportsDir =
+    archiveDirectories?.exportsDir ??
+    path.resolve(storageRootDir, process.env.STORAGE_EXPORTS_DIR || 'storage/exports');
+  const tempRoot =
+    archiveDirectories?.tempDir ?? path.resolve(storageRootDir, process.env.STORAGE_TEMP_DIR || 'storage/temp');
   const gate = maintenanceGate ?? { runMaintenance: <T>(task: () => Promise<T>) => task() };
   async function snapshot(): Promise<PdfSnapshot> {
     return dataStore
@@ -381,6 +385,11 @@ export function createPdfArchive({
     return inspect(Readable.from([zipSync(entries, { level: 0 })]), operationId);
   }
   return {
+    close() {
+      for (const item of pending.values()) fs.rmSync(item.directory, { recursive: true, force: true });
+      pending.clear();
+      abandoned.clear();
+    },
     inspectLegacy,
     cancelOperation(operationId: string) {
       if (!operationId) return;

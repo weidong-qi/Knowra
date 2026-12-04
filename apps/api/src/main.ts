@@ -28,7 +28,13 @@ const server = createServer({
     allowedOrigins: parseCorsAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS)
   }
 });
-if (accounts) server.once('close', () => accounts.close());
+if (accounts)
+  server.once('close', () => {
+    void server
+      .closeAi()
+      .finally(() => accounts.close())
+      .catch(error => console.error('账号服务关闭失败', error));
+  });
 const preferredPort = Number(process.env.PORT || 3001);
 const runtimePortsFile =
   process.env.STUDY_RUNTIME_PORTS_FILE || path.join(workspaceRoot, 'storage', 'runtime', 'dev-ports.json');

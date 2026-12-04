@@ -82,7 +82,7 @@ export const accountSessionTests = [
           (await post('/api/knowledge/notes', { title: '第一篇', rawMarkdown: '合成资料' }, headers)).status,
           201
         );
-        assert.equal((await fetch(base + '/api/sync/status', { headers })).status, 404);
+        assert.equal((await (await fetch(base + '/api/sync/status', { headers })).json()).data.ownerId, session.id);
         assert.equal(
           (await (await fetch(base + '/api/auth/session', { headers })).json()).data.expiresAt,
           session.expiresAt
@@ -96,6 +96,7 @@ export const accountSessionTests = [
         if (server.listening) {
           await new Promise(resolve => server.close(resolve));
         }
+        await server.closeAi();
         accounts.close();
         fs.rmSync(root, { recursive: true, force: true });
       }
