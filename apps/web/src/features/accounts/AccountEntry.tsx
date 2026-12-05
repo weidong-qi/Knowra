@@ -6,6 +6,8 @@ import { accountRequest, AccountRequestError, type AccountSession } from './acco
 import styles from './Accounts.module.css';
 
 const sessionEvent = 'knowra-account-session-change';
+const expiryRetryDelay = 30_000;
+const maxTimerDelay = 2_147_000_000;
 const expired = (error: unknown) => error instanceof AccountRequestError && error.status === 401;
 
 function announceChange() {
@@ -181,31 +183,35 @@ export function AccountEntry() {
     },
     [accept]
   );
-  const check = useCallback(async () => {
-    if (loggingOut.current || signingIn.current) return;
-    const signal = begin();
-    page.current?.setAttribute('data-checking', '');
-    try {
-      accept(await accountRequest<AccountSession>('/api/auth/session', signal));
-      setCheckFailed(false);
-      setError('');
-      setReady(true);
-      markVerified(value => value + 1);
-    } catch (e) {
-      if (signal.aborted) return;
-      if (expired(e)) {
-        accept(null);
+  const check = useCallback(
+    async (trigger: 'foreground' | 'timer' = 'foreground') => {
+      if (loggingOut.current || signingIn.current) return;
+      const signal = begin();
+      if (trigger === 'foreground') page.current?.setAttribute('data-checking', '');
+      try {
+        accept(await accountRequest<AccountSession>('/api/auth/session', signal));
         setCheckFailed(false);
-        setReady(true);
         setError('');
+        setReady(true);
         markVerified(value => value + 1);
-      } else {
-        setCheckFailed(true);
-        setReady(false);
-        setError('无法确认登录状态，请重试。');
+      } catch (e) {
+        if (signal.aborted) return;
+        if (expired(e)) {
+          accept(null);
+          setCheckFailed(false);
+          setReady(true);
+          setError('');
+          markVerified(value => value + 1);
+        } else {
+          page.current?.setAttribute('data-checking', '');
+          setCheckFailed(true);
+          setReady(false);
+          setError('无法确认登录状态，请重试。');
+        }
       }
-    }
-  }, [accept, begin]);
+    },
+    [accept, begin]
+  );
   useEffect(() => {
     void check();
     const hide = () => page.current?.setAttribute('data-checking', '');
@@ -235,10 +241,10 @@ export function AccountEntry() {
   }, [check]);
   useEffect(() => {
     if (!session) return;
-    const timer = window.setTimeout(
-      () => void check(),
-      Math.min(2_147_000_000, Math.max(0, session.expiresAt - Date.now()))
-    );
+    const remaining = session.expiresAt - Date.now();
+    // 服务端仍确认会话有效时，客户端时钟偏快也要为下一次检查留出间隔。
+    const delay = remaining > 0 ? Math.min(remaining, maxTimerDelay) : expiryRetryDelay;
+    const timer = window.setTimeout(() => void check('timer'), delay);
     return () => window.clearTimeout(timer);
   }, [session, check]);
   async function signIn(mode: string, credentials: { username: string; password: string }) {

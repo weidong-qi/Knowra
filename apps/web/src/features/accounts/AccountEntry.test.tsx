@@ -7,6 +7,7 @@ vi.mock('./accountBrowser', () => ({ accountBrowserScope: vi.fn(async () => 'bro
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 const session = { id: 'a', username: '甲', sessionId: 'device', expiresAt: Date.now() + 30 * 60_000 };
@@ -63,6 +64,51 @@ it('会话暂时无法校验时隐藏工作区并在同一会话恢复后保留�
   expect(screen.getByRole('textbox', { name: '笔记标题' })).toHaveValue('未保存的标题');
   expect(screen.getByLabelText('正文')).toHaveValue('未保存的正文');
   expect(screen.getByText('个人工作区').closest('[inert]')).toBeNull();
+});
+
+it('客户端时钟先到期时按间隔后台校验，直到服务端确认会话失效', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
+  const shortSession = { ...session, expiresAt: Date.now() + 1000 };
+  let finishCheck!: (value: Response) => void;
+  const verify = vi
+    .fn(async () => response(shortSession))
+    .mockImplementationOnce(async () => response(shortSession))
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>(resolve => {
+          finishCheck = resolve;
+        })
+    )
+    .mockImplementationOnce(async () => failure(401));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url === '/api/auth/session' ? verify() : response(url === '/api/knowledge/notes' ? [] : shortSession)
+    )
+  );
+  await act(async () => {
+    render(<AccountEntry />);
+  });
+  const workspace = screen.getByRole('heading', { name: '个人工作区' });
+  expect(verify).toHaveBeenCalledTimes(1);
+
+  await act(async () => vi.advanceTimersByTimeAsync(999));
+  expect(verify).toHaveBeenCalledTimes(1);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(verify).toHaveBeenCalledTimes(2);
+  expect(workspace).toBeVisible();
+  expect(screen.getByRole('main')).not.toHaveAttribute('data-checking');
+
+  await act(async () => finishCheck(response(shortSession)));
+  await act(async () => vi.advanceTimersByTimeAsync(29_999));
+  expect(verify).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole('heading', { name: '个人工作区' })).toBe(workspace);
+
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(verify).toHaveBeenCalledTimes(3);
+  expect(screen.getByRole('heading', { name: '登录知境' })).toBeVisible();
+  expect(workspace).not.toBeInTheDocument();
 });
 
 it('登录中止在途的会话校验后立即显示已登录工作区', async () => {
