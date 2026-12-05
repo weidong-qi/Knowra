@@ -73,12 +73,31 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     await page.unroute(sessionPath);
     await retry.click();
     await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
+    await page.getByRole('button', { name: '甲的合成笔记（草稿）', exact: true }).click();
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('原笔记未保存的修改');
+
+    const other = await context.newPage();
+    await other.goto(origin);
+    await other.getByRole('button', { name: '甲的合成笔记', exact: true }).click();
+    await other.getByLabel('正文', { exact: true }).fill('另一标签页先保存的正文');
+    await other.getByRole('button', { name: '保存笔记' }).click();
+    await expect(other.getByText('有未保存的修改')).toBeHidden();
+    await other.close();
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await page.getByRole('button', { name: '查看服务器最新版' }).click();
+    await expect(page.getByLabel('服务器正文')).toHaveValue('另一标签页先保存的正文');
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('原笔记未保存的修改');
+    await expect(page.getByRole('button', { name: '保存笔记' })).toBeDisabled();
+    await page.getByRole('button', { name: '确认此版本并保留草稿' }).click();
+    await page.getByLabel('正文', { exact: true }).fill('核对服务器版本后保存的正文');
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await expect(page.getByText('有未保存的修改')).toBeHidden();
     await context.close();
     context = await launch();
     page = await context.newPage();
     await page.goto(origin);
     await page.getByRole('button', { name: '甲的合成笔记' }).click();
-    await expect(page.getByLabel('正文')).toHaveValue('只属于甲的正文');
+    await expect(page.getByLabel('正文')).toHaveValue('核对服务器版本后保存的正文');
     await page.goto(origin + '/?second=1');
     await page.getByRole('button', { name: '退出登录' }).click();
     await expect(page.getByRole('heading', { name: '登录知境' })).toBeVisible();
@@ -90,7 +109,7 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     await page.getByRole('button', { name: '退出登录' }).click();
     await credentials(page, '测试甲', false);
     await page.getByRole('button', { name: '甲的合成笔记' }).click();
-    await expect(page.getByLabel('正文')).toHaveValue('只属于甲的正文');
+    await expect(page.getByLabel('正文')).toHaveValue('核对服务器版本后保存的正文');
   } finally {
     await context.close();
     for (const server of [web, api]) await new Promise<void>(resolve => server.close(() => resolve()));

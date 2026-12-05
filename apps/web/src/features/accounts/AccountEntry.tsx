@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, TextField } from '../../components/ui';
 import { AccountNotes, type WorkspaceRequest } from './AccountNotes';
+import { accountBrowserScope } from './accountBrowser';
 import { accountRequest, AccountRequestError, type AccountSession } from './accountRequest';
 import styles from './Accounts.module.css';
 
@@ -153,7 +154,7 @@ export function AccountEntry() {
   const current = useRef<AccountSession | null>(null);
   const scope = useRef(new AbortController());
   const operation = useRef(new AbortController());
-  const loggingOut = useRef<AccountSession | null>(null);
+  const loggingOut = useRef<{ session: AccountSession; browserScope?: string | null } | null>(null);
   const signingIn = useRef(false);
   const accept = useCallback((next: AccountSession | null) => {
     if (!next || current.current?.sessionId !== next.sessionId) {
@@ -247,7 +248,21 @@ export function AccountEntry() {
     setBusy(true);
     setError('');
     try {
-      accept(await accountRequest<AccountSession>('/api/auth/' + mode, signal, 'POST', undefined, credentials));
+      const browserScope = await accountBrowserScope();
+      const next = await accountRequest<AccountSession>(
+        '/api/auth/' + mode,
+        signal,
+        'POST',
+        undefined,
+        credentials,
+        browserScope
+      );
+      if (browserScope !== (await accountBrowserScope())) {
+        setError('本次登录已因浏览器退出而取消，请重新登录。');
+        return;
+      }
+      signal.throwIfAborted();
+      accept(next);
       setCheckFailed(false);
       setReady(true);
       markVerified(value => value + 1);
@@ -260,9 +275,9 @@ export function AccountEntry() {
     }
   }
   async function signOut() {
-    const previous = loggingOut.current ?? current.current;
-    if (!previous) return;
-    loggingOut.current = previous;
+    const session = loggingOut.current?.session ?? current.current;
+    if (!session) return;
+    const pending = (loggingOut.current ??= { session });
     const signal = begin();
     accept(null);
     setCheckFailed(false);
@@ -270,7 +285,15 @@ export function AccountEntry() {
     setError('');
     setBusy(true);
     try {
-      await accountRequest('/api/auth/logout', signal, 'POST', previous.sessionId);
+      pending.browserScope ??= await accountBrowserScope(true).catch(() => null);
+      await accountRequest(
+        '/api/auth/logout',
+        signal,
+        'POST',
+        session.sessionId,
+        undefined,
+        pending.browserScope ?? undefined
+      );
     } catch (e) {
       if (!expired(e)) {
         if (!signal.aborted) {

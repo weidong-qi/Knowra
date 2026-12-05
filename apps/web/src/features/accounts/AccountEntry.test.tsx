@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AccountEntry } from './AccountEntry';
+import { accountBrowserScope } from './accountBrowser';
+
+vi.mock('./accountBrowser', () => ({ accountBrowserScope: vi.fn(async () => 'browser:0') }));
 
 afterEach(() => {
   cleanup();
@@ -94,4 +97,18 @@ it('登录中止在途的会话校验后立即显示已登录工作区', async (
   expect(screen.getByRole('main')).not.toHaveAttribute('data-checking');
   await act(async () => finishCheck(failure(401)));
   expect(screen.getByRole('heading', { name: '个人工作区' })).toBeVisible();
+});
+
+it('收到登录响应时发现本浏览器已经退出，不挂载旧工作区', async () => {
+  vi.mocked(accountBrowserScope).mockResolvedValueOnce('browser:0').mockResolvedValueOnce('browser:1');
+  const fetch = vi.fn(async (url: string) => (url === '/api/auth/session' ? failure(401) : response(session)));
+  vi.stubGlobal('fetch', fetch);
+  render(<AccountEntry />);
+  const login = await screen.findByRole('button', { name: '登录' });
+  fireEvent.change(screen.getByRole('textbox', { name: '用户名' }), { target: { value: '甲' } });
+  fireEvent.change(screen.getByLabelText(/^密码/), { target: { value: 'synthetic-password' } });
+  fireEvent.click(login);
+  expect(await screen.findByRole('alert')).toHaveTextContent('本次登录已因浏览器退出而取消');
+  expect(screen.queryByRole('heading', { name: '个人工作区' })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/auth/session', '/api/auth/login']);
 });

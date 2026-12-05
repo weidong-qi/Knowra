@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, TextAreaField, TextField } from '../../components/ui';
+import { AccountRequestError } from './accountRequest';
 import styles from './Accounts.module.css';
 
 interface Note {
@@ -22,9 +23,11 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
   const [markdown, setMarkdown] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState<{ latest?: Note } | null>(null);
   const [attempt, retry] = useState(0);
   const [drafts, setDrafts] = useState(() => new Map<string | null, Draft>());
   const dirty = title !== (selected?.title ?? '') || markdown !== (selected?.rawMarkdown ?? '');
+  const latest = conflict?.latest;
   const endpoint = '/api/knowledge/notes';
   useEffect(() => {
     let active = true;
@@ -47,11 +50,15 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
     setSelected(note);
     setTitle(note?.title ?? '');
     setMarkdown(note?.rawMarkdown ?? '');
+    setConflict(null);
   }
   function switchNote(note: Note | null) {
     const previousId = selected?.id ?? null;
     const nextId = note?.id ?? null;
-    if (nextId === previousId && dirty) return;
+    if (nextId === previousId && dirty) {
+      if (note) setConflict(note.updatedAt === selected?.updatedAt ? null : { latest: note });
+      return;
+    }
     const draft = drafts.get(nextId);
     if (dirty || draft) {
       setDrafts(current => {
@@ -65,6 +72,7 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
       setSelected(draft.selected);
       setTitle(draft.title);
       setMarkdown(draft.markdown);
+      setConflict(note && note.updatedAt !== draft.selected?.updatedAt ? { latest: note } : null);
     } else {
       edit(note);
     }
@@ -82,6 +90,7 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
   }
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (loading || conflict || !title.trim()) return;
     setError('');
     setLoading(true);
     try {
@@ -93,7 +102,11 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
       edit(note);
       setNotes(list => [note, ...list.filter(item => item.id !== note.id)]);
     } catch (e) {
-      setError((e as Error).message);
+      if (selected && e instanceof AccountRequestError && e.status === 409 && e.code === 'NOTE_UPDATE_CONFLICT') {
+        setConflict({});
+      } else {
+        setError((e as Error).message);
+      }
     } finally {
       setLoading(false);
     }
@@ -125,14 +138,40 @@ export function AccountNotes({ request }: { request: WorkspaceRequest }) {
       <form onSubmit={save} className={styles.form}>
         <TextField label="笔记标题" isRequired value={title} onChange={setTitle} isDisabled={loading} />
         <TextAreaField label="正文" rows={10} value={markdown} onChange={setMarkdown} isDisabled={loading} />
-        <Button type="submit" variant="primary" isDisabled={loading || !title.trim()}>
+        <Button type="submit" variant="primary" isDisabled={loading || !!conflict || !title.trim()}>
           保存笔记
         </Button>
         {dirty && <p role="status">有未保存的修改</p>}
+        {conflict && (
+          <div>
+            <p role="alert">服务器上的笔记已有更新。请核对最新版后再保存当前草稿。</p>
+            {latest ? (
+              <section aria-label="服务器最新版">
+                <h3>服务器最新版</h3>
+                <TextField label="服务器标题" value={latest.title} isReadOnly />
+                <TextAreaField label="服务器正文" value={latest.rawMarkdown} rows={6} isReadOnly />
+                <Button
+                  isDisabled={loading}
+                  onPress={() => {
+                    setSelected(latest);
+                    setConflict(null);
+                  }}
+                >
+                  确认此版本并保留草稿
+                </Button>
+              </section>
+            ) : (
+              <Button isDisabled={loading} onPress={() => selected && void open(selected.id)}>
+                查看服务器最新版
+              </Button>
+            )}
+          </div>
+        )}
         {error && (
           <div role="alert">
             {error}{' '}
             <Button
+              isDisabled={loading}
               onPress={() => {
                 setError('');
                 retry(value => value + 1);

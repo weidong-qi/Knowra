@@ -4,13 +4,19 @@ import { createAppError } from '../../errors/app-error.ts';
 import { parseBody } from '../../http/request.ts';
 import { sendJson } from '../../http/response.ts';
 import { readCredentials, type AccountDirectory } from './directory.ts';
-import { createWebSessions, inactivityWindow } from './sessions.ts';
+import { createWebSessions, inactivityWindow, type BrowserLogin } from './sessions.ts';
 
 export interface AccountServerOptions {
   accounts: AccountDirectory;
   secureCookies?: boolean;
   trustAccountProxy?: boolean;
   now?: () => number;
+}
+function readBrowserLogin(request: IncomingMessage): BrowserLogin | null {
+  const header = request.headers['x-knowra-browser'];
+  if (typeof header !== 'string') return null;
+  const match = /^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}):([0-9]{1,15})$/.exec(header);
+  return match ? { id: match[1], generation: Number(match[2]) } : null;
 }
 
 export function createAccountRoutes({
@@ -34,7 +40,10 @@ export function createAccountRoutes({
       .map(part => part.trim().split('=', 2))
       .filter(([name, value]) => sessionCookie.test(name) && /^[\w-]{43}$/.test(value ?? ''));
     const tokens = cookies.map(([, token]) => token);
-    const clearCookies = () => [...new Set(cookies.map(([name]) => name))].map(name => cookie(name, '', 0));
+    const clearCookies = () =>
+      [...new Set(cookies.filter(([, token]) => !sessions.current(token)).map(([name]) => name))].map(name =>
+        cookie(name, '', 0)
+      );
     const method = request.method;
     const pathname = url.pathname;
     if (method === 'POST' && (pathname === '/api/auth/register' || pathname === '/api/auth/login')) {
@@ -44,10 +53,13 @@ export function createAccountRoutes({
       });
       sessions.checkAttempts('source:' + (source ?? ''), 120);
       const input = readCredentials(await parseBody(request, { limitBytes: 4096 }));
+      const browser = readBrowserLogin(request);
+      if (!browser) throw createAppError('ACCOUNT_BROWSER_REQUIRED', '请刷新页面后重新登录。', 400);
+      sessions.assertBrowserLoginOpen(browser);
       sessions.checkAttempts(pathname + ':' + input.username, 15);
       const register = pathname === '/api/auth/register';
       const account = register ? await accounts.register(input) : await accounts.authenticate(input);
-      const fresh = sessions.issue(account.id, tokens);
+      const fresh = sessions.issue(account.id, tokens, browser);
       const session = sessions.current(fresh)!;
       response.setHeader('Set-Cookie', [
         ...clearCookies(),
@@ -66,13 +78,17 @@ export function createAccountRoutes({
       sendJson(response, 200, { data: requireSession(false).session });
       return;
     }
-    const { session, token } = requireSession();
     if (method === 'POST' && pathname === '/api/auth/logout') {
-      sessions.revoke(tokens);
+      const sessionId = request.headers['x-knowra-session'];
+      const bound = typeof sessionId === 'string' ? sessions.resolve(tokens, sessionId) : null;
+      const browser = readBrowserLogin(request);
+      if (!bound && !browser) throw createAppError('ACCOUNT_SESSION_REQUIRED', '请重新登录。', 401);
+      sessions.revoke(bound?.token, browser);
       response.setHeader('Set-Cookie', clearCookies());
       sendJson(response, 200, { data: null });
       return;
     }
+    const { session, token } = requireSession();
     if (method === 'POST' && pathname === '/api/auth/activity') {
       if (!sessions.touch(token)) throw createAppError('ACCOUNT_SESSION_REQUIRED', '请重新登录。', 401);
       // 浏览器可能在新登录之后才收到这条响应。续期只写入原会话自己的 Cookie 名称。

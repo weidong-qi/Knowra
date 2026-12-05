@@ -7,9 +7,11 @@ export interface AccountSession {
 
 export class AccountRequestError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -18,7 +20,8 @@ export async function accountRequest<T>(
   signal: AbortSignal,
   method = 'GET',
   sessionId?: string,
-  body?: object
+  body?: object,
+  browserScope?: string
 ): Promise<T> {
   const response = await fetch(path, {
     method,
@@ -27,12 +30,18 @@ export async function accountRequest<T>(
     credentials: 'same-origin',
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(sessionId ? { 'X-Knowra-Session': sessionId } : {})
+      ...(sessionId ? { 'X-Knowra-Session': sessionId } : {}),
+      ...(browserScope ? { 'X-Knowra-Browser': browserScope } : {})
     },
     body: body ? JSON.stringify(body) : undefined
   });
   const payload = await response.json();
   signal.throwIfAborted();
-  if (!response.ok) throw new AccountRequestError(response.status, payload.error?.message ?? '请求未完成，请重试。');
+  if (!response.ok)
+    throw new AccountRequestError(
+      response.status,
+      payload.error?.message ?? '请求未完成，请重试。',
+      payload.error?.code
+    );
   return payload.data as T;
 }

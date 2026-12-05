@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
 import { createV4WebServer } from '../../web/server/app.mjs';
 import { createAccountDirectory } from '../src/modules/accounts/directory.ts';
 import { createServer } from '../src/server.ts';
@@ -18,8 +19,8 @@ export const accountSessionTests = [
       try {
         const { id } = await accounts.register({ username: 'user', password: 'synthetic-password' });
         let sessions = createWebSessions(accounts.db, () => stamp);
-        const first = sessions.issue(id, []);
-        const second = sessions.issue(id, []);
+        const first = sessions.issue(id, [], { id: randomUUID(), generation: 0 });
+        const second = sessions.issue(id, [], { id: randomUUID(), generation: 0 });
         assert.equal(sessions.resolve([second, first]).token, second);
         assert.equal(sessions.resolve([first, second]).token, second);
         accounts.close();
@@ -56,10 +57,18 @@ export const accountSessionTests = [
         await once(server, 'listening');
         const base = 'http://127.0.0.1:' + server.address().port;
         const input = { username: '甲', password: 'synthetic-password' };
+        const browser = randomUUID();
+        let generation = 0;
         const post = (route, body, headers = {}) =>
           fetch(base + route, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...headers },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(['/api/auth/register', '/api/auth/login'].includes(route)
+                ? { 'x-knowra-browser': `${browser}:${generation}` }
+                : {}),
+              ...headers
+            },
             body: JSON.stringify(body)
           });
         assert.equal((await post('/api/auth/register', input, { origin: 'https://foreign.invalid' })).status, 403);
@@ -96,6 +105,7 @@ export const accountSessionTests = [
         assert.equal((await post('/api/auth/logout', {}, headers)).status, 200);
         assert.equal((await fetch(base + '/api/auth/session', { headers })).status, 401);
         assert.equal((await post('/api/auth/activity', {}, headers)).status, 401);
+        generation += 1;
         const login = await post('/api/auth/login', input, { cookie: headers.cookie });
         assert.equal(login.status, 200);
         const signedIn = (await login.json()).data;
@@ -126,6 +136,79 @@ export const accountSessionTests = [
         if (server.listening) {
           await new Promise(resolve => server.close(resolve));
         }
+        accounts.close();
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    }
+  },
+  {
+    name: '退出使同浏览器的迟到登录及旧代请求失效，保留其他设备和之后的登录',
+    async run() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'knowra-auth-logout-'));
+      const accounts = createAccountDirectory(root);
+      const credentials = { username: '用户', password: 'synthetic-password' };
+      let hold = false;
+      let finish;
+      let entered;
+      const waiting = new Promise(resolve => (entered = resolve));
+      const resume = new Promise(resolve => (finish = resolve));
+      const server = createServer({
+        accounts: {
+          ...accounts,
+          async authenticate(input) {
+            if (hold) {
+              entered();
+              await resume;
+            }
+            return accounts.authenticate(input);
+          }
+        }
+      });
+      try {
+        await accounts.register(credentials);
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const base = 'http://127.0.0.1:' + server.address().port;
+        const browser = randomUUID();
+        const old = browser + ':0';
+        const post = (path, scope, body, headers = {}) =>
+          fetch(base + '/api/auth/' + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-knowra-browser': scope, ...headers },
+            body: JSON.stringify(body)
+          });
+        const login = scope => post('login', scope, credentials);
+        const [first, delayed, other] = await Promise.all([login(old), login(old), login(randomUUID() + ':0')]);
+        for (const result of [first, delayed, other]) assert.equal(result.status, 200);
+        const cookie = result => result.headers.getSetCookie().at(-1).split(';')[0];
+        const status = async result =>
+          (await fetch(base + '/api/auth/session', { headers: { cookie: cookie(result) } })).status;
+        const logoutHeaders = { cookie: cookie(first), 'x-knowra-session': (await first.json()).data.sessionId };
+        hold = true;
+        const inFlight = login(old);
+        await Promise.race([
+          waiting,
+          inFlight.then(() => {
+            throw new Error('登录请求应等待凭据校验');
+          })
+        ]);
+        assert.equal((await post('logout', old, {}, logoutHeaders)).status, 200);
+        hold = false;
+        finish();
+        assert.equal((await inFlight).status, 409);
+        assert.equal((await login(old)).status, 409);
+        assert.equal(await status(delayed), 401);
+        assert.equal(await status(other), 200);
+
+        const next = await login(browser + ':1');
+        assert.equal(next.status, 200);
+        const repeated = await post('logout', old, {}, { ...logoutHeaders, cookie: cookie(next) });
+        assert.equal(repeated.status, 200);
+        assert.deepEqual(repeated.headers.getSetCookie(), []);
+        assert.equal(await status(next), 200);
+      } finally {
+        finish();
+        if (server.listening) await new Promise(resolve => server.close(resolve));
         accounts.close();
         fs.rmSync(root, { recursive: true, force: true });
       }
