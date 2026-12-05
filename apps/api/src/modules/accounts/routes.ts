@@ -55,17 +55,21 @@ export function createAccountRoutes({
       const input = readCredentials(await parseBody(request, { limitBytes: 4096 }));
       const browser = readBrowserLogin(request);
       if (!browser) throw createAppError('ACCOUNT_BROWSER_REQUIRED', '请刷新页面后重新登录。', 400);
-      sessions.assertBrowserLoginOpen(browser);
       sessions.checkAttempts(pathname + ':' + input.username, 15);
       const register = pathname === '/api/auth/register';
-      const account = register ? await accounts.register(input) : await accounts.authenticate(input);
-      const fresh = sessions.issue(account.id, tokens, browser);
-      const session = sessions.current(fresh)!;
-      response.setHeader('Set-Cookie', [
-        ...clearCookies(),
-        cookie(`${cookieName}-${session.sessionId}`, fresh, inactivityWindow / 1000)
-      ]);
-      sendJson(response, register ? 201 : 200, { data: session });
+      const attempt = sessions.beginBrowserLogin(browser);
+      try {
+        const account = register ? await accounts.register(input) : await accounts.authenticate(input);
+        const fresh = sessions.issue(account.id, tokens, attempt);
+        const session = sessions.current(fresh)!;
+        response.setHeader('Set-Cookie', [
+          ...clearCookies(),
+          cookie(`${cookieName}-${session.sessionId}`, fresh, inactivityWindow / 1000)
+        ]);
+        sendJson(response, register ? 201 : 200, { data: session });
+      } finally {
+        sessions.finishBrowserLogin(attempt);
+      }
       return;
     }
     function requireSession(bound = true) {
@@ -82,8 +86,8 @@ export function createAccountRoutes({
       const sessionId = request.headers['x-knowra-session'];
       const bound = typeof sessionId === 'string' ? sessions.resolve(tokens, sessionId) : null;
       const browser = readBrowserLogin(request);
-      if (!bound && !browser) throw createAppError('ACCOUNT_SESSION_REQUIRED', '请重新登录。', 401);
-      sessions.revoke(bound?.token, browser);
+      if (!sessions.revoke(bound?.token, browser))
+        throw createAppError('ACCOUNT_SESSION_REQUIRED', '请重新登录。', 401);
       response.setHeader('Set-Cookie', clearCookies());
       sendJson(response, 200, { data: null });
       return;
