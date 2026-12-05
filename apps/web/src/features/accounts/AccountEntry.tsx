@@ -1,0 +1,343 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Button, TextField } from '../../components/ui';
+import { AccountNotes, type WorkspaceRequest } from './AccountNotes';
+import { accountBrowserScope } from './accountBrowser';
+import { accountRequest, AccountRequestError, type AccountSession } from './accountRequest';
+import styles from './Accounts.module.css';
+
+const sessionEvent = 'knowra-account-session-change';
+const expiryRetryDelay = 30_000;
+const maxTimerDelay = 2_147_000_000;
+const expired = (error: unknown) => error instanceof AccountRequestError && error.status === 401;
+
+function announceChange() {
+  try {
+    localStorage.setItem(sessionEvent, crypto.randomUUID());
+  } catch {
+    /* 可见性变化时也会核对。 */
+  }
+}
+
+function CredentialsForm({
+  submit,
+  disabled,
+  error
+}: {
+  submit(mode: string, credentials: { username: string; password: string }): void;
+  disabled: boolean;
+  error: string;
+}) {
+  const [register, setRegister] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const action = register ? '注册' : '登录';
+  function send(event: FormEvent) {
+    event.preventDefault();
+    submit(register ? 'register' : 'login', { username, password });
+  }
+  return (
+    <form className={styles.form} onSubmit={send}>
+      <h1>{action}知境</h1>
+      <TextField
+        label="用户名"
+        name="username"
+        autoComplete="username"
+        isRequired
+        value={username}
+        onChange={setUsername}
+      />
+      <TextField
+        label="密码"
+        name="password"
+        type="password"
+        autoComplete={register ? 'new-password' : 'current-password'}
+        description={register ? '至少 8 个字符' : undefined}
+        isRequired
+        value={password}
+        onChange={setPassword}
+      />
+      {error && <p role="alert">{error}</p>}
+      <Button type="submit" variant="primary" isDisabled={disabled}>
+        {action}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        isDisabled={disabled}
+        onPress={() => {
+          setRegister(!register);
+          setPassword('');
+        }}
+      >
+        {register ? '已有账号，去登录' : '注册新账号'}
+      </Button>
+    </form>
+  );
+}
+
+interface WorkspaceProps {
+  session: AccountSession;
+  scope: AbortController;
+  inactive: boolean;
+  onExpired(): void;
+  onActivity(session: AccountSession): void;
+  onLogout(): void;
+}
+function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }: WorkspaceProps) {
+  const { sessionId } = session;
+  const request: WorkspaceRequest = useCallback(
+    async <T,>(path: string, method = 'GET', body?: object) => {
+      try {
+        return await accountRequest<T>(path, scope.signal, method, sessionId, body);
+      } catch (error) {
+        if (!scope.signal.aborted && expired(error)) onExpired();
+        throw error;
+      }
+    },
+    [sessionId, scope, onExpired]
+  );
+  useEffect(() => {
+    let active = true;
+    let last = 0;
+    let trailing: ReturnType<typeof setTimeout> | undefined;
+    function touch() {
+      last = Date.now();
+      void request<AccountSession>('/api/auth/activity', 'POST')
+        .then(next => {
+          if (active) onActivity(next);
+        })
+        .catch(() => {
+          /* 后续操作仍会检查服务端会话。 */
+        });
+    }
+    function used(event: Event) {
+      if (!event.isTrusted || document.visibilityState !== 'visible') return;
+      clearTimeout(trailing);
+      if (Date.now() - last >= 1000) touch();
+      else trailing = setTimeout(touch, 1000);
+    }
+    if (document.visibilityState === 'visible') touch();
+    window.addEventListener('pointerdown', used);
+    window.addEventListener('keydown', used);
+    window.addEventListener('wheel', used, { passive: true });
+    window.addEventListener('focus', used);
+    return () => {
+      active = false;
+      clearTimeout(trailing);
+      window.removeEventListener('pointerdown', used);
+      window.removeEventListener('keydown', used);
+      window.removeEventListener('wheel', used);
+      window.removeEventListener('focus', used);
+    };
+  }, [request, onActivity]);
+  return (
+    <div className={styles.workspace} inert={inactive}>
+      <header className={styles.toolbar}>
+        <h1>个人工作区</h1>
+        <span>{session.username}</span>
+        <Button onPress={onLogout}>退出登录</Button>
+      </header>
+      <AccountNotes request={request} />
+    </div>
+  );
+}
+
+export function AccountEntry() {
+  const [session, setSession] = useState<AccountSession | null>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [checkFailed, setCheckFailed] = useState(false);
+  const page = useRef<HTMLElement>(null);
+  const [verified, markVerified] = useState(0);
+  useLayoutEffect(() => {
+    if (verified && !document.hidden) page.current?.removeAttribute('data-checking');
+  }, [verified]);
+  const current = useRef<AccountSession | null>(null);
+  const scope = useRef(new AbortController());
+  const operation = useRef(new AbortController());
+  const loggingOut = useRef<{ session: AccountSession; browserScope?: string | null } | null>(null);
+  const signingIn = useRef(false);
+  const accept = useCallback((next: AccountSession | null) => {
+    if (!next || current.current?.sessionId !== next.sessionId) {
+      scope.current.abort();
+      scope.current = new AbortController();
+    }
+    current.current = next;
+    setSession(next);
+  }, []);
+  const begin = useCallback(() => {
+    operation.current.abort();
+    operation.current = new AbortController();
+    return operation.current.signal;
+  }, []);
+  const onExpired = useCallback(() => {
+    accept(null);
+    setCheckFailed(false);
+    setReady(true);
+    setError('登录已失效，请重新登录。');
+  }, [accept]);
+  const onActivity = useCallback(
+    (next: AccountSession) => {
+      if (current.current?.sessionId === next.sessionId && next.expiresAt > current.current.expiresAt) accept(next);
+    },
+    [accept]
+  );
+  const check = useCallback(
+    async (trigger: 'foreground' | 'timer' = 'foreground') => {
+      if (loggingOut.current || signingIn.current) return;
+      const signal = begin();
+      if (trigger === 'foreground') page.current?.setAttribute('data-checking', '');
+      try {
+        accept(await accountRequest<AccountSession>('/api/auth/session', signal));
+        setCheckFailed(false);
+        setError('');
+        setReady(true);
+        markVerified(value => value + 1);
+      } catch (e) {
+        if (signal.aborted) return;
+        if (expired(e)) {
+          accept(null);
+          setCheckFailed(false);
+          setReady(true);
+          setError('');
+          markVerified(value => value + 1);
+        } else {
+          page.current?.setAttribute('data-checking', '');
+          setCheckFailed(true);
+          setReady(false);
+          setError('无法确认登录状态，请重试。');
+        }
+      }
+    },
+    [accept, begin]
+  );
+  useEffect(() => {
+    void check();
+    const hide = () => page.current?.setAttribute('data-checking', '');
+    const visibility = () => {
+      if (document.hidden) hide();
+      else void check();
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) void check();
+    };
+    const changed = (event: StorageEvent) => {
+      if (event.key === sessionEvent) void check();
+    };
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restored);
+    window.addEventListener('storage', changed);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      scope.current.abort();
+      scope.current = new AbortController();
+      operation.current.abort();
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restored);
+      window.removeEventListener('storage', changed);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [check]);
+  useEffect(() => {
+    if (!session) return;
+    const remaining = session.expiresAt - Date.now();
+    // 服务端仍确认会话有效时，客户端时钟偏快也要为下一次检查留出间隔。
+    const delay = remaining > 0 ? Math.min(remaining, maxTimerDelay) : expiryRetryDelay;
+    const timer = window.setTimeout(() => void check('timer'), delay);
+    return () => window.clearTimeout(timer);
+  }, [session, check]);
+  async function signIn(mode: string, credentials: { username: string; password: string }) {
+    if (signingIn.current) return;
+    signingIn.current = true;
+    const signal = begin();
+    setBusy(true);
+    setError('');
+    try {
+      const browserScope = await accountBrowserScope();
+      const next = await accountRequest<AccountSession>(
+        '/api/auth/' + mode,
+        signal,
+        'POST',
+        undefined,
+        credentials,
+        browserScope
+      );
+      if (browserScope !== (await accountBrowserScope())) {
+        setError('本次登录已因浏览器退出而取消，请重新登录。');
+        return;
+      }
+      signal.throwIfAborted();
+      accept(next);
+      setCheckFailed(false);
+      setReady(true);
+      markVerified(value => value + 1);
+      announceChange();
+    } catch (e) {
+      if (!signal.aborted) setError((e as Error).message);
+    } finally {
+      signingIn.current = false;
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+  async function signOut() {
+    const session = loggingOut.current?.session ?? current.current;
+    if (!session) return;
+    const pending = (loggingOut.current ??= { session });
+    const signal = begin();
+    accept(null);
+    setCheckFailed(false);
+    setReady(false);
+    setError('');
+    setBusy(true);
+    try {
+      pending.browserScope ??= await accountBrowserScope(true).catch(() => null);
+      await accountRequest(
+        '/api/auth/logout',
+        signal,
+        'POST',
+        session.sessionId,
+        undefined,
+        pending.browserScope ?? undefined
+      );
+    } catch (e) {
+      if (!expired(e)) {
+        if (!signal.aborted) {
+          setBusy(false);
+          setError('退出未完成，请重试。');
+        }
+        return;
+      }
+    }
+    if (signal.aborted) return;
+    loggingOut.current = null;
+    announceChange();
+    setReady(true);
+    setBusy(false);
+    page.current?.removeAttribute('data-checking');
+  }
+  return (
+    <main ref={page} className={styles.page}>
+      {session && (
+        <Workspace
+          key={session.sessionId}
+          session={session}
+          scope={scope.current}
+          inactive={checkFailed}
+          onActivity={onActivity}
+          onExpired={onExpired}
+          onLogout={() => void signOut()}
+        />
+      )}
+      {!session && ready && (
+        <CredentialsForm submit={(mode, input) => void signIn(mode, input)} disabled={busy} error={error} />
+      )}
+      {((!session && !ready) || checkFailed) && (
+        <div role="status">
+          {error || (loggingOut.current ? '正在退出…' : '正在确认登录状态…')}
+          {error && <Button onPress={() => void (loggingOut.current ? signOut() : check())}>重试</Button>}
+        </div>
+      )}
+    </main>
+  );
+}
