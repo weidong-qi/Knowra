@@ -12,7 +12,7 @@
     "@codemirror/commands": "^6.10.4",
     "@codemirror/view": "^6.43.6",
     "@milkdown/kit": "^7.21.2",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "esbuild": "^0.28.1"
   },
   "description": "V3 历史源码归档，仅供回归测试，不提供启动或构建入口"

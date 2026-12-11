@@ -35,7 +35,7 @@ export async function withAccounts(run, options) {
     async function signIn(username, register = true) {
       const response = await fetch(origin + (register ? '/api/auth/register' : '/api/auth/login'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Knowra-Browser': randomUUID() + ':0' },
         body: JSON.stringify({ username, password: 'synthetic-password' })
       });
       assert.equal(response.status, register ? 201 : 200);
@@ -378,6 +378,47 @@ export const accountWorkspaceTests = [
         await pool.close();
       }
       assert.equal(closes, 2);
+    }
+  },
+  {
+    name: '账号库空闲回收失败后，并发访问等待关闭结束并共享重开的实例',
+    async run() {
+      const closing = Promise.withResolvers();
+      const stopped = Promise.withResolvers();
+      let opens = 0;
+      const dispatched = [];
+      const pool = createAccountWorkspacePool(
+        {
+          openRuntime: () => ({ context: { instance: ++opens }, checkBinding() {} })
+        },
+        ({ instance }) => ({
+          async dispatch() {
+            dispatched.push(instance);
+          },
+          async close() {
+            if (instance === 1) {
+              closing.resolve();
+              await stopped.promise;
+            }
+          }
+        }),
+        5
+      );
+      const invoke = () => pool.dispatch('a', {}, { writableFinished: true }, new URL('http://localhost/'), () => {});
+      try {
+        await invoke();
+        await waitFor(closing.promise);
+        const recovered = Promise.all([invoke(), invoke()]);
+        assert.equal(opens, 1);
+        assert.deepEqual(dispatched, [1]);
+        stopped.reject(new Error('模拟暂时无法关闭资料库'));
+        await waitFor(recovered);
+        assert.equal(opens, 2);
+        assert.deepEqual(dispatched, [1, 2, 2]);
+      } finally {
+        stopped.resolve();
+        await pool.close();
+      }
     }
   }
 ];

@@ -6,11 +6,15 @@ import { useAccountPreferences } from './useAccountPreferences';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Button, TextField } from '../../components/ui';
 import { AccountNotes, type WorkspaceRequest } from './AccountNotes';
+import { accountBrowserScope } from './accountBrowser';
 import { accountFile, accountRequest, AccountRequestError, type AccountSession } from './accountRequest';
 import styles from './Accounts.module.css';
 
 const sessionEvent = 'knowra-account-session-change';
+const expiryRetryDelay = 30_000;
+const maxTimerDelay = 2_147_000_000;
 const expired = (error: unknown) => error instanceof AccountRequestError && error.status === 401;
+type ScheduledAccountSession = AccountSession & { checkAt: number };
 
 function announceChange() {
   try {
@@ -80,11 +84,12 @@ function CredentialsForm({
 interface WorkspaceProps {
   session: AccountSession;
   scope: AbortController;
+  inactive: boolean;
   onExpired(): void;
   onActivity(session: AccountSession): void;
   onLogout(): void;
 }
-function Workspace({ session, scope, onExpired, onActivity, onLogout }: WorkspaceProps) {
+function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }: WorkspaceProps) {
   const { sessionId } = session;
   const request: WorkspaceRequest = useCallback(
     async <T,>(path: string, method = 'GET', body?: object, headers?: Record<string, string>) => {
@@ -162,6 +167,7 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
         {...appearance}
         className={appearance.className + ' ' + styles.workspace}
         style={{ ...appearance.style, '--note-font-size': preferences.noteFontSize + 'px' } as CSSProperties}
+        inert={inactive}
       >
         <header className={styles.toolbar}>
           <h1>个人工作区</h1>
@@ -197,10 +203,11 @@ function Workspace({ session, scope, onExpired, onActivity, onLogout }: Workspac
 }
 
 export function AccountEntry() {
-  const [session, setSession] = useState<AccountSession | null>(null);
+  const [session, setSession] = useState<ScheduledAccountSession | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [checkFailed, setCheckFailed] = useState(false);
   const page = useRef<HTMLElement>(null);
   const [verified, markVerified] = useState(0);
   useLayoutEffect(() => {
@@ -209,14 +216,17 @@ export function AccountEntry() {
   const current = useRef<AccountSession | null>(null);
   const scope = useRef(new AbortController());
   const operation = useRef(new AbortController());
-  const loggingOut = useRef<AccountSession | null>(null);
-  const accept = useCallback((next: AccountSession | null) => {
+  const loggingOut = useRef<{ session: AccountSession; browserScope?: string | null } | null>(null);
+  const signingIn = useRef(false);
+  const accept = useCallback((next: AccountSession | null, minimumDelay = 0) => {
     if (!next || current.current?.sessionId !== next.sessionId) {
       scope.current.abort();
       scope.current = new AbortController();
     }
     current.current = next;
-    setSession(next);
+    const remaining =
+      next && Number.isFinite(next.remainingMs) && next.remainingMs > 0 ? next.remainingMs : expiryRetryDelay;
+    setSession(next && { ...next, checkAt: performance.now() + Math.max(remaining, minimumDelay) });
   }, []);
   const begin = useCallback(() => {
     operation.current.abort();
@@ -225,6 +235,7 @@ export function AccountEntry() {
   }, []);
   const onExpired = useCallback(() => {
     accept(null);
+    setCheckFailed(false);
     setReady(true);
     setError('登录已失效，请重新登录。');
   }, [accept]);
@@ -234,26 +245,39 @@ export function AccountEntry() {
     },
     [accept]
   );
-  const check = useCallback(async () => {
-    if (loggingOut.current) return;
-    const signal = begin();
-    page.current?.setAttribute('data-checking', '');
-    try {
-      accept(await accountRequest<AccountSession>('/api/auth/session', signal));
-      setError('');
-      setReady(true);
-    } catch (e) {
-      if (signal.aborted) return;
-      accept(null);
-      setReady(expired(e));
-      setError(expired(e) ? '' : '无法确认登录状态，请重试。');
-    } finally {
-      if (!signal.aborted) {
-        setBusy(false);
+  const check = useCallback(
+    async (trigger: 'foreground' | 'timer' = 'foreground') => {
+      if (loggingOut.current || signingIn.current) return;
+      const signal = begin();
+      if (trigger === 'foreground') page.current?.setAttribute('data-checking', '');
+      try {
+        const next = await accountRequest<AccountSession>('/api/auth/session', signal);
+        const previous = current.current;
+        const retry =
+          trigger === 'timer' && previous?.sessionId === next.sessionId && previous.expiresAt === next.expiresAt;
+        accept(next, retry ? expiryRetryDelay : 0);
+        setCheckFailed(false);
+        setError('');
+        setReady(true);
         markVerified(value => value + 1);
+      } catch (e) {
+        if (signal.aborted) return;
+        if (expired(e)) {
+          accept(null);
+          setCheckFailed(false);
+          setReady(true);
+          setError('');
+          markVerified(value => value + 1);
+        } else {
+          page.current?.setAttribute('data-checking', '');
+          setCheckFailed(true);
+          setReady(false);
+          setError('无法确认登录状态，请重试。');
+        }
       }
-    }
-  }, [accept, begin]);
+    },
+    [accept, begin]
+  );
   useEffect(() => {
     void check();
     const hide = () => page.current?.setAttribute('data-checking', '');
@@ -283,36 +307,58 @@ export function AccountEntry() {
   }, [check]);
   useEffect(() => {
     if (!session) return;
-    const timer = window.setTimeout(
-      () => void check(),
-      Math.min(2_147_000_000, Math.max(0, session.expiresAt - Date.now()))
-    );
+    const delay = Math.min(maxTimerDelay, Math.max(0, session.checkAt - performance.now()));
+    const timer = window.setTimeout(() => void check('timer'), delay);
     return () => window.clearTimeout(timer);
   }, [session, check]);
   async function signIn(mode: string, credentials: { username: string; password: string }) {
+    if (signingIn.current) return;
+    signingIn.current = true;
     const signal = begin();
     setBusy(true);
     setError('');
     try {
-      accept(await accountRequest<AccountSession>('/api/auth/' + mode, signal, 'POST', undefined, credentials));
+      const browserScope = await accountBrowserScope();
+      const next = await accountRequest<AccountSession>('/api/auth/' + mode, signal, 'POST', undefined, credentials, {
+        'X-Knowra-Browser': browserScope
+      });
+      if (browserScope !== (await accountBrowserScope())) {
+        setError('本次登录已因浏览器退出而取消，请重新登录。');
+        return;
+      }
+      signal.throwIfAborted();
+      accept(next);
+      setCheckFailed(false);
+      setReady(true);
+      markVerified(value => value + 1);
       announceChange();
     } catch (e) {
       if (!signal.aborted) setError((e as Error).message);
     } finally {
+      signingIn.current = false;
       if (!signal.aborted) setBusy(false);
     }
   }
   async function signOut() {
-    const previous = loggingOut.current ?? current.current;
-    if (!previous) return;
-    loggingOut.current = previous;
+    const session = loggingOut.current?.session ?? current.current;
+    if (!session) return;
+    const pending = (loggingOut.current ??= { session });
     const signal = begin();
     accept(null);
+    setCheckFailed(false);
     setReady(false);
     setError('');
     setBusy(true);
     try {
-      await accountRequest('/api/auth/logout', signal, 'POST', previous.sessionId);
+      pending.browserScope ??= await accountBrowserScope(true).catch(() => null);
+      await accountRequest(
+        '/api/auth/logout',
+        signal,
+        'POST',
+        session.sessionId,
+        undefined,
+        pending.browserScope ? { 'X-Knowra-Browser': pending.browserScope } : undefined
+      );
     } catch (e) {
       if (!expired(e)) {
         if (!signal.aborted) {
@@ -331,18 +377,21 @@ export function AccountEntry() {
   }
   return (
     <main ref={page} className={styles.page}>
-      {session ? (
+      {session && (
         <Workspace
           key={session.sessionId}
           session={session}
           scope={scope.current}
+          inactive={checkFailed}
           onActivity={onActivity}
           onExpired={onExpired}
           onLogout={() => void signOut()}
         />
-      ) : ready ? (
+      )}
+      {!session && ready && (
         <CredentialsForm submit={(mode, input) => void signIn(mode, input)} disabled={busy} error={error} />
-      ) : (
+      )}
+      {((!session && !ready) || checkFailed) && (
         <div role="status">
           {error || (loggingOut.current ? '正在退出…' : '正在确认登录状态…')}
           {error && <Button onPress={() => void (loggingOut.current ? signOut() : check())}>重试</Button>}
