@@ -30,9 +30,13 @@ export function createAccountWorkspacePool(
   function retire(id: string, library: OpenLibrary) {
     clearTimeout(library.timer);
     library.closing ??= (async () => {
-      await Promise.allSettled([...library.requests]);
-      await library.routes.close();
-      libraries.delete(id);
+      try {
+        await Promise.allSettled([...library.requests]);
+        await library.routes.close();
+      } finally {
+        // 关闭可能已停用部分服务，失败后也必须丢弃旧实例。
+        libraries.delete(id);
+      }
     })();
     return library.closing;
   }
@@ -49,7 +53,8 @@ export function createAccountWorkspacePool(
     async dispatch(id: string, request: IncomingMessage, response: ServerResponse, url: URL, authorize: () => void) {
       let library = libraries.get(id);
       while (library?.closing) {
-        await library.closing;
+        // 回收发起者负责报告失败，请求等回收结束后重新打开。
+        await library.closing.catch(() => undefined);
         library = libraries.get(id);
       }
       if (stopped) throw createAppError('ACCOUNT_SERVICE_CLOSED', '账号服务正在关闭。', 503);
