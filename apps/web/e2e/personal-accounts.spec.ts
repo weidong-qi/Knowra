@@ -230,23 +230,68 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await expect(apiKey).toHaveValue('synthetic-unsaved-replacement');
     await expect(color).toHaveValue('#32');
 
+    const accountId = await page.evaluate(async () => {
+      const response = await fetch('/api/auth/session');
+      return (await response.json()).data.id as string;
+    });
     const second = await launch('second-device');
     try {
       const device = await second.newPage();
-      await device.goto(origin);
-      await credentials(device, '测试甲', false);
-      await expect(device.getByRole('button', { name: '收起笔记侧栏' })).toBeVisible();
-      await expect(device.getByLabel('正文')).toHaveCSS('font-size', '19px');
+      await device.addInitScript(id => {
+        localStorage.setItem(
+          'knowra:account-preferences:v1:' + id,
+          JSON.stringify({ appearance: { mode: 'light', topbarColorLight: '#ffeecc' } })
+        );
+      }, accountId);
+      const preferencesPath = '**/api/account/preferences';
+      let finishRead!: () => void;
+      const pendingRead = new Promise<void>(resolve => {
+        finishRead = resolve;
+      });
+      await device.route(preferencesPath, async route => {
+        if (route.request().method() !== 'GET') return route.continue();
+        await pendingRead;
+        await route.fulfill({ status: 503, json: { error: { message: '偏好暂不可用' } } });
+      });
+      const deviceColor = device.getByRole('textbox', { name: '十六进制颜色' });
+      const deviceDark = device.getByRole('checkbox', { name: '深色外观' });
+      try {
+        await device.goto(origin);
+        await credentials(device, '测试甲', false);
+        await expect(device.getByRole('button', { name: '收起笔记侧栏' })).toBeVisible();
+        await device.getByRole('button', { name: '账号设置' }).click();
+        await expect(device.getByText('正在读取账号偏好…')).toBeVisible();
+        await expect(deviceColor).toBeDisabled();
+        await expect(deviceColor).toHaveValue('#ffeecc');
+        await expect(deviceDark).toBeDisabled();
+        await expect(deviceDark).not.toBeChecked();
+        await expect(device.getByRole('button', { name: /笔记字号/ })).toBeDisabled();
+      } finally {
+        finishRead();
+      }
+      const retryPreferences = device.getByRole('button', { name: '重新读取偏好' });
+      await expect(retryPreferences).toBeVisible();
+      await expect(deviceColor).toBeDisabled();
+      await device.unroute(preferencesPath);
+      await retryPreferences.click();
+      await expect(deviceDark).toBeChecked();
+      await expect(deviceColor).toBeEnabled();
       await expect(toolbar(device)).toHaveCSS('background-color', 'rgb(50, 77, 104)');
       await expect(device.locator('html')).toHaveAttribute('data-reduce-motion', 'true');
-      await device.getByRole('button', { name: '账号设置' }).click();
-      await expect(device.getByRole('checkbox', { name: '深色外观' })).toBeChecked();
+      const updatedColor = device.waitForRequest(
+        request => new URL(request.url()).pathname === '/api/account/preferences' && request.method() === 'PATCH'
+      );
+      await deviceColor.fill('#456789');
+      expect((await updatedColor).postDataJSON()).toEqual({ appearance: { topbarColorDark: '#456789' } });
+      await expect(toolbar(device)).toHaveCSS('background-color', 'rgb(69, 103, 137)');
       await expect(device.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
       await expect(device.getByLabel('API Key', { exact: true })).toHaveValue('');
+      await device.getByRole('button', { name: '账号设置' }).click();
+      await expect(device.getByLabel('正文')).toHaveCSS('font-size', '19px');
       await device.getByRole('button', { name: '退出登录' }).click();
       await credentials(device, '测试乙', false);
       await expect(device.getByLabel('正文')).toHaveCSS('font-size', '15px');
-      await expect(toolbar(device)).not.toHaveCSS('background-color', 'rgb(50, 77, 104)');
+      await expect(toolbar(device)).not.toHaveCSS('background-color', 'rgb(69, 103, 137)');
       await device.getByRole('button', { name: '账号设置' }).click();
       await expect(device.getByRole('checkbox', { name: '减少动效' })).not.toBeChecked();
       await expect(device.getByRole('checkbox', { name: '深色外观' })).not.toBeChecked();

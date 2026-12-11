@@ -102,7 +102,7 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
     },
     [sessionId, scope, onExpired]
   );
-  const { preferences, update, pending, error, refresh } = useAccountPreferences(session.id, request);
+  const { preferences, confirmed, update, pending, error, refresh } = useAccountPreferences(session.id, request);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(readNotesSidebarPreference);
   const appearance = notesIndexAppearanceProps(preferences.appearance);
@@ -187,15 +187,22 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
           </Button>
           <Button onPress={onLogout}>退出登录</Button>
         </header>
-        {settingsOpen && (
-          <AccountSettings inactive={inactive} preferences={preferences} update={update} request={request} />
-        )}
-        {pending > 0 && <p role="status">正在保存账号偏好…</p>}
+        {settingsOpen && !confirmed && !error && <p role="status">正在读取账号偏好…</p>}
         {error && (
           <p role="alert">
             {error} <Button onPress={() => void refresh()}>重新读取偏好</Button>
           </p>
         )}
+        {settingsOpen && (
+          <AccountSettings
+            inactive={inactive}
+            preferences={preferences}
+            preferencesReadOnly={!confirmed}
+            update={update}
+            request={request}
+          />
+        )}
+        {pending > 0 && <p role="status">正在保存账号偏好…</p>}
         <div hidden={settingsOpen}>
           <AccountNotes request={request} readFile={readFile} sidebarOpen={sidebarOpen} />
         </div>

@@ -43,6 +43,15 @@
   border-radius: var(--radius-panel);
   background-color: var(--shell-topbar-color, var(--surface-chrome));
 }
+.preferenceFields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.preferenceFields:disabled {
+  opacity: 0.65;
+}
 .notes {
   display: grid;
   grid-template-columns: minmax(120px, 1fr) minmax(200px, 2fr);

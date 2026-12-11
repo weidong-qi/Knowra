@@ -16,6 +16,7 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
       return readAccountPreferences(null);
     }
   });
+  const [confirmed, setConfirmed] = useState(false);
   const [pending, setPending] = useState(0);
   const [error, setError] = useState('');
   const revision = useRef(-1);
@@ -40,6 +41,7 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
       const result = await request<SavedPreferences>(endpoint);
       if (mounted.current) {
         accept(result);
+        setConfirmed(true);
         setError('');
       }
     } catch (e) {
@@ -61,6 +63,7 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
     };
   }, [refresh]);
   function update(patch: PreferencePatch) {
+    if (!confirmed || !mounted.current) return;
     setPending(n => n + 1);
     writes.current = writes.current.then(async () => {
       if (!mounted.current) return;
@@ -74,5 +77,5 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
       }
     });
   }
-  return { preferences, update, pending, error, refresh };
+  return { preferences, confirmed, update, pending, error, refresh };
 }
