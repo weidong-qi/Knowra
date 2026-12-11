@@ -51,7 +51,9 @@ describe('V5 shared control styles', () => {
     // 单行索引允许隐藏路径，但根目录及祖先必须仍由共享菜单可达。
     const normal = index.split('@container (max-width:560px)')[0];
     assert.doesNotMatch(declarations(normal, '.breadcrumb'), /display:\s*none/);
-    assert.match(declarations(index, '.heading strong'), /text-overflow:\s*ellipsis/);
+    const trail = readFileSync(join(directory, '../../shell/PathTrail.module.css'), 'utf8');
+    assert.match(header, /<PathTrail path=\{path\} variant="top" className=\{styles\.indexTrail\}/);
+    assert.match(declarations(trail, '.current'), /text-overflow:\s*ellipsis/);
     assert.match(
       header,
       /path\.filter\(\(segment, index\) => index < path\.length - 1 && !segment\.current && segment\.onNavigate\)/
