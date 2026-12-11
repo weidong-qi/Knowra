@@ -9,6 +9,7 @@ const sessionEvent = 'knowra-account-session-change';
 const expiryRetryDelay = 30_000;
 const maxTimerDelay = 2_147_000_000;
 const expired = (error: unknown) => error instanceof AccountRequestError && error.status === 401;
+type ScheduledAccountSession = AccountSession & { checkAt: number };
 
 function announceChange() {
   try {
@@ -143,7 +144,7 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
 }
 
 export function AccountEntry() {
-  const [session, setSession] = useState<AccountSession | null>(null);
+  const [session, setSession] = useState<ScheduledAccountSession | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -158,13 +159,15 @@ export function AccountEntry() {
   const operation = useRef(new AbortController());
   const loggingOut = useRef<{ session: AccountSession; browserScope?: string | null } | null>(null);
   const signingIn = useRef(false);
-  const accept = useCallback((next: AccountSession | null) => {
+  const accept = useCallback((next: AccountSession | null, minimumDelay = 0) => {
     if (!next || current.current?.sessionId !== next.sessionId) {
       scope.current.abort();
       scope.current = new AbortController();
     }
     current.current = next;
-    setSession(next);
+    const remaining =
+      next && Number.isFinite(next.remainingMs) && next.remainingMs > 0 ? next.remainingMs : expiryRetryDelay;
+    setSession(next && { ...next, checkAt: performance.now() + Math.max(remaining, minimumDelay) });
   }, []);
   const begin = useCallback(() => {
     operation.current.abort();
@@ -189,7 +192,11 @@ export function AccountEntry() {
       const signal = begin();
       if (trigger === 'foreground') page.current?.setAttribute('data-checking', '');
       try {
-        accept(await accountRequest<AccountSession>('/api/auth/session', signal));
+        const next = await accountRequest<AccountSession>('/api/auth/session', signal);
+        const previous = current.current;
+        const retry =
+          trigger === 'timer' && previous?.sessionId === next.sessionId && previous.expiresAt === next.expiresAt;
+        accept(next, retry ? expiryRetryDelay : 0);
         setCheckFailed(false);
         setError('');
         setReady(true);
@@ -241,9 +248,7 @@ export function AccountEntry() {
   }, [check]);
   useEffect(() => {
     if (!session) return;
-    const remaining = session.expiresAt - Date.now();
-    // 服务端仍确认会话有效时，客户端时钟偏快也要为下一次检查留出间隔。
-    const delay = remaining > 0 ? Math.min(remaining, maxTimerDelay) : expiryRetryDelay;
+    const delay = Math.min(maxTimerDelay, Math.max(0, session.checkAt - performance.now()));
     const timer = window.setTimeout(() => void check('timer'), delay);
     return () => window.clearTimeout(timer);
   }, [session, check]);

@@ -3,6 +3,7 @@ export interface AccountSession {
   username: string;
   sessionId: string;
   expiresAt: number;
+  remainingMs: number;
 }
 
 export class AccountRequestError extends Error {

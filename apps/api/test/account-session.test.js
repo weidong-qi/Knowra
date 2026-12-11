@@ -146,12 +146,13 @@ export const accountSessionTests = [
           201
         );
         assert.equal((await fetch(base + '/api/sync/status', { headers })).status, 404);
-        assert.equal(
-          (await (await fetch(base + '/api/auth/session', { headers })).json()).data.expiresAt,
-          session.expiresAt
-        );
+        const unchanged = (await (await fetch(base + '/api/auth/session', { headers })).json()).data;
+        assert.equal(session.remainingMs, inactivityWindow);
+        assert.equal(unchanged.expiresAt, session.expiresAt);
+        assert.equal(unchanged.remainingMs, inactivityWindow - 10_000);
         const activity = await post('/api/auth/activity', {}, headers);
         assert.equal(activity.status, 200);
+        assert.equal((await activity.json()).data.remainingMs, inactivityWindow);
         assert.equal((await post('/api/auth/logout', {}, { ...headers, 'x-knowra-session': 'stale' })).status, 401);
         assert.equal((await post('/api/auth/logout', {}, headers)).status, 200);
         assert.equal((await fetch(base + '/api/auth/session', { headers })).status, 401);
@@ -160,6 +161,7 @@ export const accountSessionTests = [
         const login = await post('/api/auth/login', input, { cookie: headers.cookie });
         assert.equal(login.status, 200);
         const signedIn = (await login.json()).data;
+        assert.equal(signedIn.remainingMs, inactivityWindow);
         const browserCookies = new Map();
         function applyCookies(response) {
           for (const value of response.headers.getSetCookie()) {

@@ -10,7 +10,13 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-const session = { id: 'a', username: '甲', sessionId: 'device', expiresAt: Date.now() + 30 * 60_000 };
+const session = {
+  id: 'a',
+  username: '甲',
+  sessionId: 'device',
+  expiresAt: Date.now() + 30 * 60_000,
+  remainingMs: 30 * 60_000
+};
 const response = (data: unknown) => new Response(JSON.stringify({ data }));
 const failure = (status: number) => new Response(JSON.stringify({ error: { message: '请求失败' } }), { status });
 
@@ -66,10 +72,10 @@ it('会话暂时无法校验时隐藏工作区并在同一会话恢复后保留�
   expect(screen.getByText('个人工作区').closest('[inert]')).toBeNull();
 });
 
-it('客户端时钟先到期时按间隔后台校验，直到服务端确认会话失效', async () => {
+it('客户端偏快且服务端仍确认同一会话有效时，后台校验至少间隔 30 秒', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
-  const shortSession = { ...session, expiresAt: Date.now() + 1000 };
+  const shortSession = { ...session, expiresAt: Date.now() - 2 * 60 * 60_000 + 1000, remainingMs: 1000 };
   let finishCheck!: (value: Response) => void;
   const verify = vi
     .fn(async () => response(shortSession))
@@ -100,7 +106,7 @@ it('客户端时钟先到期时按间隔后台校验，直到服务端确认会�
   expect(workspace).toBeVisible();
   expect(screen.getByRole('main')).not.toHaveAttribute('data-checking');
 
-  await act(async () => finishCheck(response(shortSession)));
+  await act(async () => finishCheck(response({ ...shortSession, remainingMs: 1 })));
   await act(async () => vi.advanceTimersByTimeAsync(29_999));
   expect(verify).toHaveBeenCalledTimes(2);
   expect(screen.getByRole('heading', { name: '个人工作区' })).toBe(workspace);
@@ -109,6 +115,29 @@ it('客户端时钟先到期时按间隔后台校验，直到服务端确认会�
   expect(verify).toHaveBeenCalledTimes(3);
   expect(screen.getByRole('heading', { name: '登录知境' })).toBeVisible();
   expect(workspace).not.toBeInTheDocument();
+});
+
+it('客户端慢两小时时仍在服务端给出的剩余时间结束后校验会话', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
+  const shortSession = { ...session, expiresAt: Date.now() + 2 * 60 * 60_000 + 1000, remainingMs: 1000 };
+  const verify = vi.fn(async () => failure(401)).mockImplementationOnce(async () => response(shortSession));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url === '/api/auth/session' ? verify() : response(url === '/api/knowledge/notes' ? [] : shortSession)
+    )
+  );
+  await act(async () => {
+    render(<AccountEntry />);
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(999));
+  expect(verify).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('heading', { name: '个人工作区' })).toBeVisible();
+
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(verify).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole('heading', { name: '登录知境' })).toBeVisible();
 });
 
 it('登录中止在途的会话校验后立即显示已登录工作区', async () => {

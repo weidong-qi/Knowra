@@ -10,6 +10,7 @@ export interface WebSession {
   username: string;
   sessionId: string;
   expiresAt: number;
+  remainingMs: number;
 }
 export interface BrowserLogin {
   id: string;
@@ -48,16 +49,17 @@ export function createWebSessions(db: DatabaseSync, now = Date.now) {
   function resolve(tokens: string[], sessionId: string | null = null) {
     if (!tokens.length) return null;
     const hashes = new Map(tokens.map(token => [digest(token), token]));
+    const stamp = now();
     const row = findCurrent.get(
       inactivityWindow,
       JSON.stringify([...hashes.keys()]),
-      now() - inactivityWindow,
+      stamp - inactivityWindow,
       sessionId,
       sessionId
-    ) as unknown as (WebSession & { tokenHash: string }) | undefined;
+    ) as unknown as (Omit<WebSession, 'remainingMs'> & { tokenHash: string }) | undefined;
     if (!row) return null;
     const { tokenHash, ...session } = row;
-    return { token: hashes.get(tokenHash)!, session };
+    return { token: hashes.get(tokenHash)!, session: { ...session, remainingMs: session.expiresAt - stamp } };
   }
   function transaction<T>(change: () => T): T {
     db.exec('BEGIN IMMEDIATE');
