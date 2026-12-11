@@ -11,6 +11,11 @@
   "engines": {
     "node": ">=24.0.0"
   },
+  "overrides": {
+    "cross-spawn": "7.1.1",
+    "dompurify": "3.5.1",
+    "katex": "0.18.2"
+  },
   "scripts": {
     "test": "npm run test:api && npm run test:content-anchor && npm run test:shared && npm run test:web-core && npm run test:web:legacy && npm run test:web && npm run test:scripts && npm run test:desktop",
     "test:content-anchor": "npm test -w @study-accelerator/content-anchor",
