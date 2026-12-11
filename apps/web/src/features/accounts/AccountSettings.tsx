@@ -17,6 +17,7 @@ interface Props {
 }
 
 export function AccountSettings({ inactive, preferences, preferencesReadOnly, update, request }: Props) {
+  const suspendPreferenceOverlays = inactive || preferencesReadOnly;
   const services = useMemo(() => {
     const path = '/api/ai/model-settings';
     const headers = { 'X-Knowra-Model-Settings': '1' };
@@ -34,7 +35,7 @@ export function AccountSettings({ inactive, preferences, preferencesReadOnly, up
     <section aria-label="账号设置">
       <fieldset aria-label="账号偏好" className={styles.preferenceFields} disabled={preferencesReadOnly}>
         <Select
-          key={String(inactive)}
+          key={String(suspendPreferenceOverlays)}
           label="笔记字号"
           selectedKey={String(preferences.noteFontSize)}
           options={[15, 17, 19].map(size => ({ id: String(size), label: size + ' px' }))}
@@ -55,7 +56,7 @@ export function AccountSettings({ inactive, preferences, preferencesReadOnly, up
           appearance={preferences.appearance}
           onChange={appearance => update({ appearance })}
           showShellSettings={false}
-          suspendOverlays={inactive}
+          suspendOverlays={suspendPreferenceOverlays}
         />
       </fieldset>
       <ModelConnectionSettings accountServices={services} suspendOverlays={inactive} />

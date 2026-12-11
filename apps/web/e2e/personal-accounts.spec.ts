@@ -49,6 +49,19 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
   const toolbar = (page: Page) =>
     page.locator('header').filter({ has: page.getByRole('heading', { name: '个人工作区' }) });
   const retrySession = (page: Page) => page.getByRole('button', { name: '重试', exact: true });
+  const preferencesPath = '**/api/account/preferences';
+  async function holdFailedPreferenceRead(page: Page) {
+    let finishRead!: () => void;
+    const pendingRead = new Promise<void>(resolve => {
+      finishRead = resolve;
+    });
+    await page.route(preferencesPath, async route => {
+      if (route.request().method() !== 'GET') return route.continue();
+      await pendingRead;
+      await route.fulfill({ status: 503, json: { error: { message: '偏好暂不可用' } } });
+    });
+    return finishRead;
+  }
   try {
     let page = await context.newPage();
     await page.goto(origin);
@@ -243,16 +256,7 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
           JSON.stringify({ appearance: { mode: 'light', topbarColorLight: '#ffeecc' } })
         );
       }, accountId);
-      const preferencesPath = '**/api/account/preferences';
-      let finishRead!: () => void;
-      const pendingRead = new Promise<void>(resolve => {
-        finishRead = resolve;
-      });
-      await device.route(preferencesPath, async route => {
-        if (route.request().method() !== 'GET') return route.continue();
-        await pendingRead;
-        await route.fulfill({ status: 503, json: { error: { message: '偏好暂不可用' } } });
-      });
+      const finishRead = await holdFailedPreferenceRead(device);
       const deviceColor = device.getByRole('textbox', { name: '十六进制颜色' });
       const deviceDark = device.getByRole('checkbox', { name: '深色外观' });
       try {
@@ -278,6 +282,35 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
       await expect(deviceColor).toBeEnabled();
       await expect(toolbar(device)).toHaveCSS('background-color', 'rgb(50, 77, 104)');
       await expect(device.locator('html')).toHaveAttribute('data-reduce-motion', 'true');
+
+      await device.getByText('深色外观', { exact: true }).click();
+      await expect(deviceDark).not.toBeChecked();
+      const finishRefresh = await holdFailedPreferenceRead(device);
+      try {
+        const status = await page.evaluate(async () => {
+          const session = await (await fetch('/api/auth/session')).json();
+          const saved = await fetch('/api/account/preferences', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'X-Knowra-Session': session.data.sessionId },
+            body: JSON.stringify({ appearance: { mode: 'dark' } })
+          });
+          return saved.status;
+        });
+        expect(status).toBe(200);
+        await device.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(device.getByText('正在读取账号偏好…')).toBeVisible();
+        await expect(deviceColor).toBeDisabled();
+        await expect(deviceDark).not.toBeChecked();
+      } finally {
+        finishRefresh();
+      }
+      await expect(retryPreferences).toBeVisible();
+      await expect(deviceColor).toBeDisabled();
+      await device.unroute(preferencesPath);
+      await retryPreferences.click();
+      await expect(deviceDark).toBeChecked();
+      await expect(deviceColor).toBeEnabled();
+
       const updatedColor = device.waitForRequest(
         request => new URL(request.url()).pathname === '/api/account/preferences' && request.method() === 'PATCH'
       );
