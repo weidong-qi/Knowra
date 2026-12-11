@@ -1,0 +1,148 @@
+import { chromium, expect, test, type Page } from '@playwright/test';
+import type { Server } from 'node:http';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createAccountDirectory } from '../../api/src/modules/accounts/directory.ts';
+import { createServer } from '../../api/src/server.ts';
+import { createV4WebServer } from '../server/app.mjs';
+
+async function listen(server: Server) {
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('未取得临时端口');
+  return 'http://127.0.0.1:' + address.port;
+}
+
+test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退出并切换账号', async () => {
+  test.setTimeout(90000);
+  const root = mkdtempSync(path.join(tmpdir(), 'knowra-account-browser-'));
+  const accounts = createAccountDirectory(path.join(root, 'accounts'));
+  const api = createServer({ accounts, secureCookies: false });
+  const apiOrigin = await listen(api);
+  const web = createV4WebServer({
+    getApiOrigin: () => apiOrigin,
+    personalAccounts: true,
+    distRoot: fileURLToPath(new URL('../dist/', import.meta.url))
+  });
+  const origin = await listen(web);
+  const launch = async () => {
+    const browser = await chromium.launchPersistentContext(path.join(root, 'browser'), {
+      channel: 'chrome',
+      chromiumSandbox: true,
+      serviceWorkers: 'block'
+    });
+    browser.setDefaultTimeout(12_000);
+    browser.setDefaultNavigationTimeout(15_000);
+    browser.on('weberror', event => console.error('账号页面异常', event.error().message));
+    return browser;
+  };
+  let context = await launch();
+  async function credentials(page: Page, username: string, register: boolean) {
+    if (register) await page.getByRole('button', { name: '注册新账号' }).click();
+    await page.getByLabel('用户名').fill(username);
+    await page.getByLabel(/^密码/).fill('synthetic-password');
+    await page.getByRole('button', { name: register ? '注册' : '登录', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '个人工作区' })).toBeVisible();
+  }
+  try {
+    let page = await context.newPage();
+    await page.goto(origin);
+    await credentials(page, '测试甲', true);
+    await page.getByLabel('笔记标题').fill('甲的合成笔记');
+    await page.getByLabel('正文').fill('只属于甲的正文');
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await expect(page.getByRole('button', { name: '甲的合成笔记' })).toBeVisible();
+    await page.getByLabel('正文').fill('原笔记未保存的修改');
+    await page.getByRole('button', { name: '新建笔记' }).click();
+    await page.getByLabel('笔记标题').fill('新笔记草稿');
+    await page.getByRole('button', { name: '甲的合成笔记（草稿）' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('原笔记未保存的修改');
+    await page.getByRole('button', { name: '新建笔记' }).click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
+
+    const sessionPath = '**/api/auth/session';
+    await page.route(sessionPath, route => route.fulfill({ status: 503, json: { error: { message: '暂不可用' } } }));
+    await page.evaluate(() =>
+      window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
+    );
+    await expect(page.getByRole('heading', { name: '个人工作区' })).toBeHidden();
+    const retry = page.getByRole('button', { name: '重试', exact: true });
+    await expect(retry).toBeVisible();
+    await page.unroute(sessionPath);
+    await retry.click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
+    await page.getByRole('button', { name: '甲的合成笔记（草稿）', exact: true }).click();
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('原笔记未保存的修改');
+    await page.getByLabel('正文', { exact: true }).fill('只属于甲的正文');
+    await page.getByLabel('笔记标题').fill('甲本地改过的标题');
+
+    const other = await context.newPage();
+    await other.goto(origin);
+    await other.getByRole('button', { name: '甲的合成笔记', exact: true }).click();
+    await other.getByLabel('正文', { exact: true }).fill('另一标签页先保存的正文');
+    await other.getByRole('button', { name: '保存笔记' }).click();
+    await expect(other.getByText('有未保存的修改')).toBeHidden();
+    await page.bringToFront();
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await page.getByRole('button', { name: '查看服务器最新版' }).click();
+    await expect(page.getByLabel('服务器正文')).toHaveValue('另一标签页先保存的正文');
+    await expect(page.getByLabel('笔记标题')).toHaveValue('甲本地改过的标题');
+    await expect(page.getByRole('button', { name: '保存笔记' })).toBeDisabled();
+    const merge = page.getByRole('button', { name: '合并到草稿' });
+    await merge.click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('甲本地改过的标题');
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('另一标签页先保存的正文');
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await expect(page.getByText('有未保存的修改')).toBeHidden();
+
+    await page.getByLabel('笔记标题').fill('甲核对后保留的标题');
+    await page.getByLabel('正文', { exact: true }).fill('甲的正文草稿');
+    await other.bringToFront();
+    await other.reload();
+    await other.getByRole('button', { name: '甲本地改过的标题', exact: true }).click();
+    await other.getByLabel('笔记标题').fill('另一标签页的标题');
+    await other.getByLabel('正文', { exact: true }).fill('核对后保留的服务器正文');
+    await other.getByRole('button', { name: '保存笔记' }).click();
+    await expect(other.getByText('有未保存的修改')).toBeHidden();
+    await other.close();
+    await page.bringToFront();
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await page.getByRole('button', { name: '查看服务器最新版' }).click();
+    await expect(page.getByLabel('服务器标题')).toHaveValue('另一标签页的标题');
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('甲的正文草稿');
+    await expect(merge).toBeDisabled();
+    await page.getByRole('group', { name: '标题冲突处理' }).getByRole('button', { name: '保留草稿' }).click();
+    await expect(merge).toBeDisabled();
+    await page.getByRole('group', { name: '正文冲突处理' }).getByRole('button', { name: '采用服务器版本' }).click();
+    await merge.click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('甲核对后保留的标题');
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('核对后保留的服务器正文');
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await expect(page.getByText('有未保存的修改')).toBeHidden();
+    await context.close();
+    context = await launch();
+    page = await context.newPage();
+    await page.goto(origin);
+    await page.getByRole('button', { name: '甲核对后保留的标题' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('核对后保留的服务器正文');
+    await page.goto(origin + '/?second=1');
+    await page.getByRole('button', { name: '退出登录' }).click();
+    await expect(page.getByRole('heading', { name: '登录知境' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: '登录知境' })).toBeVisible();
+    await expect(page.getByText('甲核对后保留的标题')).toHaveCount(0);
+    await credentials(page, '测试乙', true);
+    await expect(page.getByText('还没有笔记')).toBeVisible();
+    await page.getByRole('button', { name: '退出登录' }).click();
+    await credentials(page, '测试甲', false);
+    await page.getByRole('button', { name: '甲核对后保留的标题' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('核对后保留的服务器正文');
+  } finally {
+    await context.close();
+    for (const server of [web, api]) await new Promise<void>(resolve => server.close(() => resolve()));
+    accounts.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

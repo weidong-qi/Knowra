@@ -186,6 +186,10 @@ jobs:
           npx playwright install --with-deps chromium
           google-chrome --version
 
+      - name: Verify personal account browser sessions
+        if: matrix.suite == 'chromium'
+        run: npm run test:e2e -w @study-accelerator/web -- --config playwright.accounts.config.ts
+
       - name: Run isolated test suite
         env:
           CI_SUITE: ${{ matrix.suite }}
