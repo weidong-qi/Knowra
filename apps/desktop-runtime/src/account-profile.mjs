@@ -159,13 +159,17 @@ export function openAccountProfile({ root, origin, device, fetcher, autoSync = t
   return {
     account,
     sessionId,
-    session: () => ({
-      id: account.id,
-      username: credential.username,
-      sessionId,
-      expiresAt: Date.now() + 30 * 86400000,
-      desktop: true
-    }),
+    session: () => {
+      const remainingMs = 30 * 86_400_000;
+      return {
+        id: account.id,
+        username: credential.username,
+        sessionId,
+        expiresAt: Date.now() + remainingMs,
+        remainingMs,
+        desktop: true
+      };
+    },
     changeCredential(next) {
       validateDevice(next, origin);
       if (next.id !== account.id) throw new Error('请使用当前账号重新认证。');

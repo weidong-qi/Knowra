@@ -67,6 +67,7 @@ test('离线重开、换号、回执丢失及失效重登只操作所属账号�
     async function login(username) {
       const user = await data('/api/auth/login', 'POST', { username, password: 'synthetic-password' });
       marker = user.sessionId;
+      assert.equal(user.remainingMs, 30 * 86_400_000);
       assert.ok(!JSON.stringify(user).includes(stored.active.token));
     }
     try {

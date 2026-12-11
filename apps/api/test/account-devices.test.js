@@ -25,6 +25,7 @@ export const accountDeviceTests = [
           401
         );
         assert.equal((await fetch(origin + '/api/account/devices', { headers })).status, 403);
+        assert.equal((await fetch(origin + '/api/auth/logout', { method: 'POST', headers })).status, 403);
         assert.equal((await fetch(origin + '/api/auth/device/renew', { method: 'POST', headers })).status, 200);
         const list = await a.data('/api/account/devices');
         assert.equal(list[0].deviceId, device.deviceId);

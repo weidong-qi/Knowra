@@ -4,13 +4,16 @@ export interface AccountSession {
   username: string;
   sessionId: string;
   expiresAt: number;
+  remainingMs: number;
 }
 
 export class AccountRequestError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -37,7 +40,11 @@ async function accountFetch(
   if (!response.ok) {
     const payload = await response.json();
     signal.throwIfAborted();
-    throw new AccountRequestError(response.status, payload.error?.message ?? '请求未完成，请重试。');
+    throw new AccountRequestError(
+      response.status,
+      payload.error?.message ?? '请求未完成，请重试。',
+      payload.error?.code
+    );
   }
   return response;
 }
@@ -52,7 +59,6 @@ export async function accountRequest<T>(
 ): Promise<T> {
   const payload = await (await accountFetch(path, signal, method, sessionId, body, headers)).json();
   signal.throwIfAborted();
-
   return payload.data as T;
 }
 

@@ -175,8 +175,11 @@ export function createServer(
           return {
             ...routes,
             async close() {
-              await context.close?.();
-              context.http.pdf.archive.close();
+              try {
+                await context.close?.();
+              } finally {
+                context.http.pdf.archive.close();
+              }
             }
           };
         })

@@ -54,9 +54,13 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await page.getByLabel('正文').fill('只属于甲的正文');
     await page.getByRole('button', { name: '保存笔记' }).click();
     await expect(page.getByRole('button', { name: '甲的合成笔记' })).toBeVisible();
-    await page
-      .getByLabel('上传附件')
-      .setInputFiles({ name: '笔记附件.txt', mimeType: 'text/plain', buffer: Buffer.from('甲的附件正文') });
+    const uploadField = page.getByLabel('上传附件');
+    await expect(uploadField).toBeEnabled();
+    await uploadField.setInputFiles({
+      name: '笔记附件.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('甲的附件正文')
+    });
     const downloadButton = page.getByRole('button', { name: '下载 笔记附件.txt' });
     await expect(downloadButton).toBeEnabled();
     const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
@@ -64,25 +68,93 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     const saved = path.join(root, 'browser-download.txt');
     await download.saveAs(saved);
     expect(readFileSync(saved, 'utf8')).toBe('甲的附件正文');
+
+    await page.getByLabel('正文').fill('原笔记未保存的修改');
+    await page.getByRole('button', { name: '新建笔记' }).click();
+    await page.getByLabel('笔记标题').fill('新笔记草稿');
+    await page.getByRole('button', { name: '甲的合成笔记（草稿）' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('原笔记未保存的修改');
+    await page.getByRole('button', { name: '新建笔记' }).click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
+
+    const sessionPath = '**/api/auth/session';
+    await page.route(sessionPath, route => route.fulfill({ status: 503, json: { error: { message: '暂不可用' } } }));
+    await page.evaluate(() =>
+      window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
+    );
+    await expect(page.getByRole('heading', { name: '个人工作区' })).toBeHidden();
+    const retry = page.getByRole('button', { name: '重试', exact: true });
+    await expect(retry).toBeVisible();
+    await page.unroute(sessionPath);
+    await retry.click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
+    await page.getByRole('button', { name: '甲的合成笔记（草稿）', exact: true }).click();
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('原笔记未保存的修改');
+    await page.getByLabel('正文', { exact: true }).fill('只属于甲的正文');
+    await page.getByLabel('笔记标题').fill('甲本地改过的标题');
+
+    const other = await context.newPage();
+    await other.goto(origin);
+    await other.getByRole('button', { name: '甲的合成笔记', exact: true }).click();
+    await other.getByLabel('正文', { exact: true }).fill('另一标签页先保存的正文');
+    await other.getByRole('button', { name: '保存笔记' }).click();
+    await expect(other.getByText('有未保存的修改')).toBeHidden();
+    await page.bringToFront();
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await page.getByRole('button', { name: '查看服务器最新版' }).click();
+    await expect(page.getByLabel('服务器正文')).toHaveValue('另一标签页先保存的正文');
+    await expect(page.getByLabel('笔记标题')).toHaveValue('甲本地改过的标题');
+    await expect(page.getByRole('button', { name: '保存笔记' })).toBeDisabled();
+    const merge = page.getByRole('button', { name: '合并到草稿' });
+    await merge.click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('甲本地改过的标题');
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('另一标签页先保存的正文');
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await expect(page.getByText('有未保存的修改')).toBeHidden();
+
+    await page.getByLabel('笔记标题').fill('甲核对后保留的标题');
+    await page.getByLabel('正文', { exact: true }).fill('甲的正文草稿');
+    await other.bringToFront();
+    await other.reload();
+    await other.getByRole('button', { name: '甲本地改过的标题', exact: true }).click();
+    await other.getByLabel('笔记标题').fill('另一标签页的标题');
+    await other.getByLabel('正文', { exact: true }).fill('核对后保留的服务器正文');
+    await other.getByRole('button', { name: '保存笔记' }).click();
+    await expect(other.getByText('有未保存的修改')).toBeHidden();
+    await other.close();
+    await page.bringToFront();
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await page.getByRole('button', { name: '查看服务器最新版' }).click();
+    await expect(page.getByLabel('服务器标题')).toHaveValue('另一标签页的标题');
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('甲的正文草稿');
+    await expect(merge).toBeDisabled();
+    await page.getByRole('group', { name: '标题冲突处理' }).getByRole('button', { name: '保留草稿' }).click();
+    await expect(merge).toBeDisabled();
+    await page.getByRole('group', { name: '正文冲突处理' }).getByRole('button', { name: '采用服务器版本' }).click();
+    await merge.click();
+    await expect(page.getByLabel('笔记标题')).toHaveValue('甲核对后保留的标题');
+    await expect(page.getByLabel('正文', { exact: true })).toHaveValue('核对后保留的服务器正文');
+    await page.getByRole('button', { name: '保存笔记' }).click();
+    await expect(page.getByText('有未保存的修改')).toBeHidden();
     await context.close();
     context = await launch();
     page = await context.newPage();
     await page.goto(origin);
-    await page.getByRole('button', { name: '甲的合成笔记' }).click();
-    await expect(page.getByLabel('正文')).toHaveValue('只属于甲的正文');
+    await page.getByRole('button', { name: '甲核对后保留的标题' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('核对后保留的服务器正文');
     await page.goto(origin + '/?second=1');
     await page.getByRole('button', { name: '退出登录' }).click();
     await expect(page.getByRole('heading', { name: '登录知境' })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('heading', { name: '登录知境' })).toBeVisible();
-    await expect(page.getByText('甲的合成笔记')).toHaveCount(0);
+    await expect(page.getByText('甲核对后保留的标题')).toHaveCount(0);
     await credentials(page, '测试乙', true);
     await expect(page.getByText('还没有笔记')).toBeVisible();
     await expect(page.getByRole('button', { name: '下载 笔记附件.txt' })).toHaveCount(0);
     await page.getByRole('button', { name: '退出登录' }).click();
     await credentials(page, '测试甲', false);
-    await page.getByRole('button', { name: '甲的合成笔记' }).click();
-    await expect(page.getByLabel('正文')).toHaveValue('只属于甲的正文');
+    await page.getByRole('button', { name: '甲核对后保留的标题' }).click();
+    await expect(page.getByLabel('正文')).toHaveValue('核对后保留的服务器正文');
     await page.getByRole('button', { name: '收起笔记侧栏' }).click();
     await page.getByRole('button', { name: '账号设置' }).click();
     await page.getByRole('button', { name: /笔记字号/ }).click();
