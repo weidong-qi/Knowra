@@ -46,6 +46,8 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await page.getByRole('button', { name: register ? '注册' : '登录', exact: true }).click();
     await expect(page.getByRole('heading', { name: '个人工作区' })).toBeVisible();
   }
+  const toolbar = (page: Page) =>
+    page.locator('header').filter({ has: page.getByRole('heading', { name: '个人工作区' }) });
   try {
     let page = await context.newPage();
     await page.goto(origin);
@@ -164,9 +166,42 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await page.getByText('深色外观', { exact: true }).click();
     await expect(page.locator('[aria-label="账号设置"]').first()).toBeVisible();
     await expect(page.locator('[data-ni-mode="dark"]').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: '工作台布局', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '左侧模块栏背景', exact: true })).toHaveCount(0);
+    await page.getByRole('textbox', { name: '十六进制颜色' }).fill('#324d68');
+    await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(50, 77, 104)');
     await page.getByLabel('API Key', { exact: true }).fill('synthetic-browser-credential');
     await page.getByRole('button', { name: '保存配置' }).click();
     await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: '移除配置' }).click();
+    const confirmation = page.getByRole('dialog', { name: '移除已保存的密钥？' });
+    await expect(confirmation).toBeVisible();
+    let finishVerification!: () => void;
+    const pendingVerification = new Promise<void>(resolve => {
+      finishVerification = resolve;
+    });
+    await page.route(
+      sessionPath,
+      async route => {
+        await pendingVerification;
+        await route.fulfill({ status: 503, json: { error: { message: '暂不可用' } } });
+      },
+      { times: 1 }
+    );
+    try {
+      await page.evaluate(() =>
+        window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
+      );
+      await expect(confirmation).toHaveCount(0);
+      await expect(retry).toBeHidden();
+    } finally {
+      finishVerification();
+    }
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
+    await expect(confirmation).toHaveCount(0);
 
     const second = await launch('second-device');
     try {
@@ -175,6 +210,7 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
       await credentials(device, '测试甲', false);
       await expect(device.getByRole('button', { name: '收起笔记侧栏' })).toBeVisible();
       await expect(device.getByLabel('正文')).toHaveCSS('font-size', '19px');
+      await expect(toolbar(device)).toHaveCSS('background-color', 'rgb(50, 77, 104)');
       await expect(device.locator('html')).toHaveAttribute('data-reduce-motion', 'true');
       await device.getByRole('button', { name: '账号设置' }).click();
       await expect(device.getByRole('checkbox', { name: '深色外观' })).toBeChecked();
@@ -183,6 +219,7 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
       await device.getByRole('button', { name: '退出登录' }).click();
       await credentials(device, '测试乙', false);
       await expect(device.getByLabel('正文')).toHaveCSS('font-size', '15px');
+      await expect(toolbar(device)).not.toHaveCSS('background-color', 'rgb(50, 77, 104)');
       await device.getByRole('button', { name: '账号设置' }).click();
       await expect(device.getByRole('checkbox', { name: '减少动效' })).not.toBeChecked();
       await expect(device.getByRole('checkbox', { name: '深色外观' })).not.toBeChecked();

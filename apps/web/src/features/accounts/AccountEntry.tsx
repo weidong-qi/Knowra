@@ -187,7 +187,7 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
           </Button>
           <Button onPress={onLogout}>退出登录</Button>
         </header>
-        {settingsOpen && <AccountSettings preferences={preferences} update={update} request={request} />}
+        {settingsOpen && !inactive && <AccountSettings preferences={preferences} update={update} request={request} />}
         {pending > 0 && <p role="status">正在保存账号偏好…</p>}
         {error && (
           <p role="alert">
@@ -208,8 +208,19 @@ export function AccountEntry() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [checkFailed, setCheckFailed] = useState(false);
+  const [checking, setChecking] = useState(false);
   const page = useRef<HTMLElement>(null);
   const [verified, markVerified] = useState(0);
+  const pauseWorkspace = useCallback(() => {
+    page.current?.setAttribute('data-checking', '');
+    setChecking(true);
+  }, []);
+  const resumeWorkspace = useCallback(() => {
+    if (!document.hidden) {
+      setChecking(false);
+      markVerified(value => value + 1);
+    }
+  }, []);
   useLayoutEffect(() => {
     if (verified && !document.hidden) page.current?.removeAttribute('data-checking');
   }, [verified]);
@@ -249,7 +260,7 @@ export function AccountEntry() {
     async (trigger: 'foreground' | 'timer' = 'foreground') => {
       if (loggingOut.current || signingIn.current) return;
       const signal = begin();
-      if (trigger === 'foreground') page.current?.setAttribute('data-checking', '');
+      if (trigger === 'foreground') pauseWorkspace();
       try {
         const next = await accountRequest<AccountSession>('/api/auth/session', signal);
         const previous = current.current;
@@ -259,7 +270,7 @@ export function AccountEntry() {
         setCheckFailed(false);
         setError('');
         setReady(true);
-        markVerified(value => value + 1);
+        resumeWorkspace();
       } catch (e) {
         if (signal.aborted) return;
         if (expired(e)) {
@@ -267,22 +278,21 @@ export function AccountEntry() {
           setCheckFailed(false);
           setReady(true);
           setError('');
-          markVerified(value => value + 1);
+          resumeWorkspace();
         } else {
-          page.current?.setAttribute('data-checking', '');
+          pauseWorkspace();
           setCheckFailed(true);
           setReady(false);
           setError('无法确认登录状态，请重试。');
         }
       }
     },
-    [accept, begin]
+    [accept, begin, pauseWorkspace, resumeWorkspace]
   );
   useEffect(() => {
     void check();
-    const hide = () => page.current?.setAttribute('data-checking', '');
     const visibility = () => {
-      if (document.hidden) hide();
+      if (document.hidden) pauseWorkspace();
       else void check();
     };
     const restored = (event: PageTransitionEvent) => {
@@ -291,7 +301,7 @@ export function AccountEntry() {
     const changed = (event: StorageEvent) => {
       if (event.key === sessionEvent) void check();
     };
-    window.addEventListener('pagehide', hide);
+    window.addEventListener('pagehide', pauseWorkspace);
     window.addEventListener('pageshow', restored);
     window.addEventListener('storage', changed);
     document.addEventListener('visibilitychange', visibility);
@@ -299,12 +309,12 @@ export function AccountEntry() {
       scope.current.abort();
       scope.current = new AbortController();
       operation.current.abort();
-      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pagehide', pauseWorkspace);
       window.removeEventListener('pageshow', restored);
       window.removeEventListener('storage', changed);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [check]);
+  }, [check, pauseWorkspace]);
   useEffect(() => {
     if (!session) return;
     const delay = Math.min(maxTimerDelay, Math.max(0, session.checkAt - performance.now()));
@@ -330,7 +340,7 @@ export function AccountEntry() {
       accept(next);
       setCheckFailed(false);
       setReady(true);
-      markVerified(value => value + 1);
+      resumeWorkspace();
       announceChange();
     } catch (e) {
       if (!signal.aborted) setError((e as Error).message);
@@ -382,7 +392,7 @@ export function AccountEntry() {
           key={session.sessionId}
           session={session}
           scope={scope.current}
-          inactive={checkFailed}
+          inactive={checking}
           onActivity={onActivity}
           onExpired={onExpired}
           onLogout={() => void signOut()}

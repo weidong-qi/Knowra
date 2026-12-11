@@ -39,6 +39,9 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding-inline: 12px;
+  border-radius: var(--radius-panel);
+  background-color: var(--shell-topbar-color, var(--surface-chrome));
 }
 .notes {
   display: grid;

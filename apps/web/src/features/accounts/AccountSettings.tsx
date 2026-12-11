@@ -46,7 +46,11 @@ export function AccountSettings({ preferences, update, request }: Props) {
       >
         深色外观
       </Checkbox>
-      <AppearanceSettings appearance={preferences.appearance} onChange={appearance => update({ appearance })} />
+      <AppearanceSettings
+        appearance={preferences.appearance}
+        onChange={appearance => update({ appearance })}
+        showShellSettings={false}
+      />
       <ModelConnectionSettings accountServices={services} />
     </section>
   );
