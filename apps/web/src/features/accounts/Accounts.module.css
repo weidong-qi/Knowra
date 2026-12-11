@@ -11,7 +11,8 @@
   visibility: hidden;
 }
 .form,
-.list {
+.list,
+.conflict {
   display: grid;
   align-content: start;
   gap: 16px;

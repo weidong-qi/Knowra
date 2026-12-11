@@ -11,4 +11,9 @@ export interface OriginDecision {
   sameOrigin: boolean;
 }
 export function isWriteMethod(method: string | undefined): boolean;
+export const accountClientAddressHeader: 'x-knowra-client-ip';
+export function requestClientAddress(
+  request: OriginRequest,
+  options?: { trustProxy?: boolean; header?: string }
+): string | undefined;
 export function writeOriginDecision(request: OriginRequest, options?: OriginOptions): OriginDecision;

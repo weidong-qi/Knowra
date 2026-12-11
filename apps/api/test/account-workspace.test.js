@@ -35,7 +35,7 @@ async function withAccounts(run) {
     async function signIn(username, register = true) {
       const response = await fetch(origin + (register ? '/api/auth/register' : '/api/auth/login'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Knowra-Browser': randomUUID() + ':0' },
         body: JSON.stringify({ username, password: 'synthetic-password' })
       });
       assert.equal(response.status, register ? 201 : 200);
