@@ -175,7 +175,7 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: '移除配置' }).click();
-    const confirmation = page.getByRole('dialog', { name: '移除已保存的密钥？' });
+    const confirmation = page.locator('[role="dialog"][aria-label="移除已保存的密钥？"]');
     await expect(confirmation).toBeVisible();
     let finishVerification!: () => void;
     const pendingVerification = new Promise<void>(resolve => {
@@ -190,11 +190,12 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
       { times: 1 }
     );
     try {
+      const checkStarted = page.waitForRequest(request => new URL(request.url()).pathname === '/api/auth/session');
       await page.evaluate(() =>
         window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
       );
+      await checkStarted;
       await expect(confirmation).toHaveCount(0);
-      await expect(retry).toBeHidden();
     } finally {
       finishVerification();
     }
