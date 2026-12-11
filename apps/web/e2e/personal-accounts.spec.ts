@@ -168,11 +168,15 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await expect(page.locator('[data-ni-mode="dark"]').first()).toBeVisible();
     await expect(page.getByRole('heading', { name: '工作台布局', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '左侧模块栏背景', exact: true })).toHaveCount(0);
-    await page.getByRole('textbox', { name: '十六进制颜色' }).fill('#324d68');
+    const color = page.getByRole('textbox', { name: '十六进制颜色' });
+    await color.fill('#324d68');
     await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(50, 77, 104)');
-    await page.getByLabel('API Key', { exact: true }).fill('synthetic-browser-credential');
+    const apiKey = page.getByLabel('API Key', { exact: true });
+    await apiKey.fill('synthetic-browser-credential');
     await page.getByRole('button', { name: '保存配置' }).click();
     await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
+    await apiKey.fill('synthetic-unsaved-replacement');
+    await color.fill('#32');
 
     await page.getByRole('button', { name: '移除配置' }).click();
     const confirmation = page.locator('[role="dialog"][aria-label="移除已保存的密钥？"]');
@@ -203,6 +207,28 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await retrySession(page).click();
     await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
     await expect(confirmation).toHaveCount(0);
+    await expect(apiKey).toHaveValue('synthetic-unsaved-replacement');
+    await expect(color).toHaveValue('#32');
+
+    await page.getByRole('button', { name: '保存配置' }).click();
+    const replacement = page.locator('[role="dialog"][aria-label="替换已保存的密钥？"]');
+    await expect(replacement).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    try {
+      await expect(replacement).toHaveCount(0);
+    } finally {
+      await page.evaluate(() => {
+        Reflect.deleteProperty(document, 'hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+    await expect(toolbar(page)).toBeVisible();
+    await expect(replacement).toHaveCount(0);
+    await expect(apiKey).toHaveValue('synthetic-unsaved-replacement');
+    await expect(color).toHaveValue('#32');
 
     const second = await launch('second-device');
     try {

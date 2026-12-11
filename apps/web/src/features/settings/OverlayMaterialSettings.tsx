@@ -95,11 +95,13 @@ export function OverlayMaterialSettings() {
 export function AppearanceSettings({
   appearance,
   onChange,
-  showShellSettings = true
+  showShellSettings = true,
+  suspendOverlays = false
 }: {
   appearance: NotesIndexAppearance;
   onChange: (patch: Partial<NotesIndexAppearance>) => void;
   showShellSettings?: boolean;
+  suspendOverlays?: boolean;
 }) {
   const { mode, overlayMaterial, dialogStyle, inspectorStyle, stageStyle, accentColor } = appearance;
   const topbarColorKey = mode === 'dark' ? 'topbarColorDark' : 'topbarColorLight';
@@ -107,6 +109,8 @@ export function AppearanceSettings({
   const shellColorKey = mode === 'dark' ? 'shellColorDark' : 'shellColorLight';
   const sidebarColorKey = mode === 'dark' ? 'sidebarColorDark' : 'sidebarColorLight';
   const compact = useCompactLayout();
+  // 预览浮层有自己的打开状态，重置触发器即可关闭浮层并保留外观表单。
+  const previewKey = String(suspendOverlays);
   const isThreeIslandPreset = appearance.sidebarCard && appearance.sidebarRounded && inspectorStyle === 'float';
   const isDockedPreset = !appearance.sidebarCard && !appearance.sidebarRounded && inspectorStyle === 'docked';
   return (
@@ -322,7 +326,7 @@ export function AppearanceSettings({
                 磨砂亚克力
               </SegmentedButton>
             </SegmentedControl>
-            <MenuTrigger>
+            <MenuTrigger key={previewKey}>
               <Button size="compact">预览菜单</Button>
               <MenuPopover>
                 <Menu ariaLabel="材质预览">
@@ -371,7 +375,7 @@ export function AppearanceSettings({
                 </SegmentedButton>
               ))}
             </SegmentedControl>
-            <DialogTrigger>
+            <DialogTrigger key={previewKey}>
               <Button size="compact">预览对话框</Button>
               <Dialog title="新建文件夹" description="这是对话框样式预览，不会创建任何内容。">
                 <DialogBody>

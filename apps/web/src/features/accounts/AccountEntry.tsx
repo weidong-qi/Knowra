@@ -187,7 +187,9 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
           </Button>
           <Button onPress={onLogout}>退出登录</Button>
         </header>
-        {settingsOpen && !inactive && <AccountSettings preferences={preferences} update={update} request={request} />}
+        {settingsOpen && (
+          <AccountSettings inactive={inactive} preferences={preferences} update={update} request={request} />
+        )}
         {pending > 0 && <p role="status">正在保存账号偏好…</p>}
         {error && (
           <p role="alert">

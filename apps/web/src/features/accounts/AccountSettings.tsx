@@ -8,12 +8,13 @@ import type { AssistantStatus } from '../assistant/assistantApi';
 import type { WorkspaceRequest } from './AccountNotes';
 
 interface Props {
+  inactive: boolean;
   preferences: AccountPreferences;
   update(patch: PreferencePatch): void;
   request: WorkspaceRequest;
 }
 
-export function AccountSettings({ preferences, update, request }: Props) {
+export function AccountSettings({ inactive, preferences, update, request }: Props) {
   const services = useMemo(() => {
     const path = '/api/ai/model-settings';
     const headers = { 'X-Knowra-Model-Settings': '1' };
@@ -30,6 +31,7 @@ export function AccountSettings({ preferences, update, request }: Props) {
   return (
     <section aria-label="账号设置">
       <Select
+        key={String(inactive)}
         label="笔记字号"
         selectedKey={String(preferences.noteFontSize)}
         options={[15, 17, 19].map(size => ({ id: String(size), label: size + ' px' }))}
@@ -50,8 +52,9 @@ export function AccountSettings({ preferences, update, request }: Props) {
         appearance={preferences.appearance}
         onChange={appearance => update({ appearance })}
         showShellSettings={false}
+        suspendOverlays={inactive}
       />
-      <ModelConnectionSettings accountServices={services} />
+      <ModelConnectionSettings accountServices={services} suspendOverlays={inactive} />
     </section>
   );
 }
