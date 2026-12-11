@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { Button, TextField } from '../../components/ui';
 import { AccountNotes, type WorkspaceRequest } from './AccountNotes';
 import { accountBrowserScope } from './accountBrowser';
-import { accountRequest, AccountRequestError, type AccountSession } from './accountRequest';
+import { accountFile, accountRequest, AccountRequestError, type AccountSession } from './accountRequest';
 import styles from './Accounts.module.css';
 
 const sessionEvent = 'knowra-account-session-change';
@@ -97,6 +97,17 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
     },
     [sessionId, scope, onExpired]
   );
+  const readFile = useCallback(
+    async (path: string) => {
+      try {
+        return await accountFile(path, scope.signal, sessionId);
+      } catch (error) {
+        if (!scope.signal.aborted && expired(error)) onExpired();
+        throw error;
+      }
+    },
+    [scope, sessionId, onExpired]
+  );
   useEffect(() => {
     let active = true;
     let last = 0;
@@ -138,7 +149,7 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
         <span>{session.username}</span>
         <Button onPress={onLogout}>退出登录</Button>
       </header>
-      <AccountNotes request={request} />
+      <AccountNotes request={request} readFile={readFile} />
     </div>
   );
 }

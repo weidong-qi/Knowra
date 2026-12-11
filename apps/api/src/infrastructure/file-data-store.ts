@@ -85,6 +85,7 @@ type AtomicWriteArguments<D> =
 type AtomicWriter = <D>(...args: AtomicWriteArguments<D>) => void;
 interface FileDataStoreOptions {
   mustExist?: boolean;
+  accountOwnerId?: string;
   writeJson?: AtomicWriter;
   maintenanceToken?: string | null;
 }
@@ -106,7 +107,12 @@ function replaceCollection<T>(target: T[], source: T[]) {
 
 export function createFileDataStore(
   filePath: string,
-  { writeJson = writeJsonFileAtomically, maintenanceToken = null, mustExist = false }: FileDataStoreOptions = {}
+  {
+    writeJson = writeJsonFileAtomically,
+    maintenanceToken = null,
+    mustExist = false,
+    accountOwnerId
+  }: FileDataStoreOptions = {}
 ) {
   if (!mustExist) ensureParentDirectory(filePath);
   const identity = () => {
@@ -369,11 +375,19 @@ export function createFileDataStore(
   }
 
   function prepareImport(snapshot: unknown) {
-    return validateLocalSnapshot(snapshot);
+    const validated = validateLocalSnapshot(snapshot);
+    if (
+      accountOwnerId &&
+      (!validated.data.spaces.some(space => space.id === 'space-' + accountOwnerId && space.defaultFlag) ||
+        validated.data.spaces.some(space => space.userId !== accountOwnerId))
+    ) {
+      throw createAppError('ACCOUNT_LIBRARY_INVALID', '导入的资料库必须保留当前账号的默认空间。', 422);
+    }
+    return validated;
   }
 
   function commitImport(preparedSnapshot: unknown) {
-    const validated = validateLocalSnapshot(preparedSnapshot);
+    const validated = prepareImport(preparedSnapshot);
     assertNoKnowledgeArtifactProvenanceDowngrade(state, validated.data);
     for (const collection of LOCAL_DATA_COLLECTIONS as readonly LocalCollection[]) {
       for (const item of validated.data[collection]) {
@@ -619,6 +633,12 @@ export function createFileDataStore(
           onChange: flush
         }),
     aiRuntimeError,
+    assertCurrentFile() {
+      const current = identity();
+      if (current === null) throw createAppError('ACCOUNT_LIBRARY_MISSING', '账号资料库文件缺失，请恢复资料库。', 503);
+      if (current !== diskIdentity)
+        throw createAppError('STORAGE_EXTERNAL_CHANGE', '资料库文件已变化，请重新打开。', 409);
+    },
     getSyncJournal: () => journal,
     previewSyncJournal: () => appendChanges(cloneJournalForChanges(journal), committed, state),
     runSyncTransaction: <T>(operation: () => T) =>

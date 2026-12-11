@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Page } from '@playwright/test';
 import type { Server } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,6 +54,21 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     await page.getByLabel('正文').fill('只属于甲的正文');
     await page.getByRole('button', { name: '保存笔记' }).click();
     await expect(page.getByRole('button', { name: '甲的合成笔记' })).toBeVisible();
+    const uploadField = page.getByLabel('上传附件');
+    await expect(uploadField).toBeEnabled();
+    await uploadField.setInputFiles({
+      name: '笔记附件.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('甲的附件正文')
+    });
+    const downloadButton = page.getByRole('button', { name: '下载 笔记附件.txt' });
+    await expect(downloadButton).toBeEnabled();
+    const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
+    expect(download.suggestedFilename()).toBe('笔记附件.txt');
+    const saved = path.join(root, 'browser-download.txt');
+    await download.saveAs(saved);
+    expect(readFileSync(saved, 'utf8')).toBe('甲的附件正文');
+
     await page.getByLabel('正文').fill('原笔记未保存的修改');
     await page.getByRole('button', { name: '新建笔记' }).click();
     await page.getByLabel('笔记标题').fill('新笔记草稿');
@@ -135,6 +150,7 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
     await expect(page.getByText('甲核对后保留的标题')).toHaveCount(0);
     await credentials(page, '测试乙', true);
     await expect(page.getByText('还没有笔记')).toBeVisible();
+    await expect(page.getByRole('button', { name: '下载 笔记附件.txt' })).toHaveCount(0);
     await page.getByRole('button', { name: '退出登录' }).click();
     await credentials(page, '测试甲', false);
     await page.getByRole('button', { name: '甲核对后保留的标题' }).click();
@@ -142,6 +158,7 @@ test('个人账号通过 Web 代理注册、保存笔记、重开浏览器、退
   } finally {
     await context.close();
     for (const server of [web, api]) await new Promise<void>(resolve => server.close(() => resolve()));
+    await api.closeAi();
     accounts.close();
     rmSync(root, { recursive: true, force: true });
   }

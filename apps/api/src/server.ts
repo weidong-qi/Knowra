@@ -57,7 +57,7 @@ export interface ApiServer extends http.Server {
   closeAi: () => Promise<void>;
 }
 
-function legacyRoutes(appContext: ServerAppContext, logger: NonNullable<ServerOptions['logger']>) {
+function createWorkspaceRoutes(appContext: ServerAppContext, logger: NonNullable<ServerOptions['logger']>) {
   const taskWorkspaces = appContext.taskWorkspaces ?? createTaskWorkspaceService({ store: null });
   const taskWorkspaceContext =
     appContext.taskWorkspaceContext ?? (() => ({ actor: { kind: 'user' as const, id: 'unavailable' } }));
@@ -76,18 +76,24 @@ function legacyRoutes(appContext: ServerAppContext, logger: NonNullable<ServerOp
         })
       : null;
   const aiLifecycle = aiRuntimeLifecycle(appContext.ai);
-  const aiRecovery =
+  let recovering = true;
+  const aiRecovery = (
     appContext.aiLocation === 'local'
       ? Promise.resolve()
       : aiLifecycle
           .recover()
           .catch(error =>
             logger.warn?.('AI task recovery failed', { code: (error as AppError).code ?? 'AI_RECOVERY_FAILED' })
-          );
+          )
+  ).finally(() => {
+    recovering = false;
+  });
 
   return {
+    busy: () => recovering || Boolean(appContext.ai?.agent?.isBusy?.() || appContext.ai?.worker?.isBusy?.()),
     close: aiLifecycle.close,
     async dispatch(request: http.IncomingMessage, response: http.ServerResponse, url: URL) {
+      if (url.pathname.startsWith('/api/ai/')) await aiRecovery;
       const { knowledge, storage } = appContext.http;
       if (
         await handleTaskWorkspaceRoute({
@@ -138,13 +144,9 @@ function legacyRoutes(appContext: ServerAppContext, logger: NonNullable<ServerOp
         return;
       if (await handleAiAccessRoute({ request, response, url, access: appContext.ai?.access })) return;
       if (await handleActionRoute({ request, response, url, actions: appContext.ai?.actions })) return;
-      if (url.pathname.startsWith('/api/ai/conversations/') && url.pathname.split('/')[5] === 'attachments')
-        await aiRecovery;
       if (await handleConversationAttachmentRoute({ request, response, url, attachments: appContext.ai?.attachments }))
         return;
       if (await handleConversationRoute({ request, response, url, conversation: appContext.ai?.conversation })) return;
-      if (url.pathname.startsWith('/api/ai/assistant')) await aiRecovery;
-      if (url.pathname.startsWith('/api/ai/conversations')) await aiRecovery;
       if (await handleAssistantRoute({ request, response, url, assistant })) return;
 
       if (await handleKnowledgeRoute({ request, response, url, knowledge })) {
@@ -168,8 +170,20 @@ export function createServer(
   const allowedOrigins = cors.allowedOrigins ?? [];
   const routes =
     'accounts' in options
-      ? { dispatch: createAccountRoutes(options), close: async () => {} }
-      : legacyRoutes(options.appContext, logger);
+      ? createAccountRoutes(options, context => {
+          const routes = createWorkspaceRoutes(context, logger);
+          return {
+            ...routes,
+            async close() {
+              try {
+                await context.close?.();
+              } finally {
+                context.http.pdf.archive.close();
+              }
+            }
+          };
+        })
+      : createWorkspaceRoutes(options.appContext, logger);
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url!, 'http://localhost');

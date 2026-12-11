@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createAppContext } from '../../app.factory.ts';
+import { createAppContext, configureLocalAi } from '../../app.factory.ts';
 import { createAppError } from '../../errors/app-error.ts';
 import { createFileDataStore } from '../../infrastructure/file-data-store.ts';
 
@@ -44,9 +44,11 @@ async function matchesPassword(password: string, stored?: string) {
 }
 
 export function createAccountDirectory(root: string) {
-  const libraryRoot = path.resolve(root, 'libraries');
-  const databasePath = path.resolve(root, 'accounts.sqlite');
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  const configuredRoot = path.resolve(root);
+  const canonicalRoot = fs.realpathSync(root);
+  const libraryRoot = path.resolve(canonicalRoot, 'libraries');
+  const databasePath = path.resolve(canonicalRoot, 'accounts.sqlite');
   if (!fs.existsSync(databasePath) && fs.existsSync(libraryRoot) && fs.readdirSync(libraryRoot).length)
     throw createAppError('ACCOUNT_DIRECTORY_MISSING', '账号目录缺失，请恢复账号目录。', 503);
   fs.mkdirSync(libraryRoot, { recursive: true, mode: 0o700 });
@@ -63,17 +65,24 @@ export function createAccountDirectory(root: string) {
   }
 
   function openLibrary(account: AccountRecord, directory = account.location, mustExist = true) {
-    const dataStore = createFileDataStore(path.join(directory, 'knowledge-base.json'), { mustExist });
+    // macOS 的 /var 等系统别名可出现在旧绑定中。只规范化管理员配置的根，保留库内路径校验。
+    if (directory.startsWith(configuredRoot + path.sep))
+      directory = path.join(canonicalRoot, path.relative(configuredRoot, directory));
+    const dataStore = createFileDataStore(path.join(directory, 'knowledge-base.json'), {
+      mustExist,
+      accountOwnerId: account.id
+    });
     const context = createAppContext({
       ownerId: account.id,
       dataStore,
       storageRootDir: directory,
       uploadsDir: path.join(directory, 'uploads'),
+      archiveDirectories: { exportsDir: path.join(directory, 'exports'), tempDir: path.join(directory, 'temp') },
       legacyUploadsDirs: []
     });
     if (mustExist && !dataStore.state.spaces.some(space => space.userId === account.id && space.defaultFlag))
       throw createAppError('ACCOUNT_LIBRARY_INVALID', '资料库与账号绑定不一致。', 503);
-    return context.http.knowledge;
+    return { context, dataStore, directory };
   }
 
   function provision(account: AccountRecord) {
@@ -89,7 +98,7 @@ export function createAccountDirectory(root: string) {
         fs.mkdirSync(staging, { mode: 0o700 });
         try {
           for (const child of ['uploads', 'exports', 'temp']) fs.mkdirSync(path.join(staging, child));
-          openLibrary(account, staging, false).createDefaultKnowledgeSpace();
+          openLibrary(account, staging, false).context.http.knowledge.createDefaultKnowledgeSpace();
           fs.renameSync(staging, account.location);
         } finally {
           fs.rmSync(staging, { recursive: true, force: true });
@@ -106,6 +115,13 @@ export function createAccountDirectory(root: string) {
 
   function duplicate() {
     return createAppError('ACCOUNT_USERNAME_TAKEN', '该用户名已注册。', 409);
+  }
+
+  function readyAccount(accountId: string) {
+    const account = db.prepare("SELECT * FROM accounts WHERE id=? AND state='ready'").get(accountId) as unknown as
+      AccountRecord | undefined;
+    if (!account) throw createAppError('ACCOUNT_NOT_FOUND', '账号不可用。', 404);
+    return account;
   }
 
   return {
@@ -136,10 +152,34 @@ export function createAccountDirectory(root: string) {
       return { id: account.id, username };
     },
     libraryFor(accountId: string) {
-      const account = db.prepare("SELECT * FROM accounts WHERE id=? AND state='ready'").get(accountId) as unknown as
-        AccountRecord | undefined;
-      if (!account) throw createAppError('ACCOUNT_NOT_FOUND', '账号不可用。', 404);
-      return openLibrary(account);
+      return openLibrary(readyAccount(accountId)).context.http.knowledge;
+    },
+    openRuntime(accountId: string) {
+      const account = readyAccount(accountId);
+      const { context, dataStore, directory } = openLibrary(account);
+      configureLocalAi(context, {
+        dataStore,
+        storageRootDir: directory,
+        uploadsDir: path.join(directory, 'uploads'),
+        ownerId: accountId,
+        accountCredentialFile: path.resolve(canonicalRoot, 'credentials', account.id, 'model.json')
+      });
+      const { knowledge } = context.http;
+      // 兼容个人工作区初版省略空间的快速新建，以及笔记列表默认返回摘要的约定。
+      context.http.knowledge = {
+        ...knowledge,
+        createNote: input => knowledge.createNote({ ...input, spaceId: input?.spaceId ?? 'space-' + account.id }),
+        listNotes: (query = {}) => knowledge.listNotes({ summaryOnly: true, ...query })
+      };
+      return {
+        context,
+        checkBinding() {
+          const current = readyAccount(accountId);
+          if (current.library_id !== account.library_id || current.location !== account.location)
+            throw createAppError('ACCOUNT_LIBRARY_CHANGED', '资料库绑定已变更，请重新打开。', 409);
+          dataStore.assertCurrentFile();
+        }
+      };
     }
   };
 }

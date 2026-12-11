@@ -16,6 +16,12 @@ function createRequestError(message: string, statusCode = 400, code = 'VALIDATIO
   return createAppError(code, message, statusCode);
 }
 
+// 账号请求在等待 JSON 正文期间可能已退出。按请求保存复核函数，覆盖同一路由的所有业务写入。
+const bodyAuthorization = new WeakMap<IncomingMessage, () => void>();
+export function bindBodyAuthorization(request: IncomingMessage, check: () => void) {
+  bodyAuthorization.set(request, check);
+}
+
 export function parseBody(
   request: IncomingMessage,
   { limitBytes = DEFAULT_JSON_BODY_LIMIT_BYTES }: ParseBodyOptions = {}
@@ -46,6 +52,12 @@ export function parseBody(
     });
     request.on('end', () => {
       if (finished) return;
+      try {
+        bodyAuthorization.get(request)?.();
+      } catch (error) {
+        fail(error as Error);
+        return;
+      }
       const data = Buffer.concat(chunks, receivedBytes).toString('utf8');
       chunks.length = 0;
       if (!data) {

@@ -1271,5 +1271,5 @@ export function createAiAgentWorker({
       await Promise.allSettled(running.map(entry => entry.promise));
     });
   }
-  return { run, retry, cancel, recover: () => recovery.run(recover), close };
+  return { isBusy: () => active.size > 0, run, retry, cancel, recover: () => recovery.run(recover), close };
 }
