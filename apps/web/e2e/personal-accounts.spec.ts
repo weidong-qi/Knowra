@@ -48,6 +48,7 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
   }
   const toolbar = (page: Page) =>
     page.locator('header').filter({ has: page.getByRole('heading', { name: '个人工作区' }) });
+  const retrySession = (page: Page) => page.getByRole('button', { name: '重试', exact: true });
   try {
     let page = await context.newPage();
     await page.goto(origin);
@@ -85,10 +86,9 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
       window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
     );
     await expect(page.getByRole('heading', { name: '个人工作区' })).toBeHidden();
-    const retry = page.getByRole('button', { name: '重试', exact: true });
-    await expect(retry).toBeVisible();
+    await expect(retrySession(page)).toBeVisible();
     await page.unroute(sessionPath);
-    await retry.click();
+    await retrySession(page).click();
     await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
     await page.getByRole('button', { name: '甲的合成笔记（草稿）', exact: true }).click();
     await expect(page.getByLabel('正文', { exact: true })).toHaveValue('原笔记未保存的修改');
@@ -199,8 +199,8 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     } finally {
       finishVerification();
     }
-    await expect(retry).toBeVisible();
-    await retry.click();
+    await expect(retrySession(page)).toBeVisible();
+    await retrySession(page).click();
     await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
     await expect(confirmation).toHaveCount(0);
 
