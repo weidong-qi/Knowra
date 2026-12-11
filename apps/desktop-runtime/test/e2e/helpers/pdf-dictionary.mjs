@@ -58,10 +58,28 @@ export async function exercisePdfDictionary(page) {
   await expect(page.locator('.textLayer')).toContainText('Gradients', { timeout: 25000 });
   await expect(page.getByText('标注已保存', { exact: true })).toBeAttached();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // 用真实缩放控件从随窗口变化的页宽模式切到固定倍率，避免窗口布局变化反复隐藏文字层。
+  await page.getByRole('button', { name: '缩小 PDF', exact: true }).click();
+  const pdfPage = page.locator('.pdfViewer .page[data-page-number="1"]');
+  await pdfPage.evaluate(element => element.scrollIntoView({ block: 'start', inline: 'nearest' }));
   const wordPoint = async word => {
     // PDF.js 缩放时会临时隐藏已有文字层，DOM 中已出现单词并不代表它已可点击。
-    const text = page.locator('.textLayer:not([hidden]) span[role="presentation"]').filter({ hasText: word }).first();
-    await text.scrollIntoViewIfNeeded({ timeout: 25000 });
+    const text = pdfPage
+      .locator('.textLayer:not([hidden]) span[role="presentation"]')
+      .filter({ hasText: word })
+      .first();
+    try {
+      await text.scrollIntoViewIfNeeded({ timeout: 25000 });
+    } catch (cause) {
+      const layers = await pdfPage.locator('.textLayer').evaluateAll(elements =>
+        elements.map(layer => ({
+          hidden: layer.hidden,
+          spans: layer.querySelectorAll('span[role="presentation"]').length,
+          rect: layer.getBoundingClientRect().toJSON()
+        }))
+      );
+      throw new Error(`等待可见 PDF 文字层失败：${JSON.stringify({ word, layers, errors })}`, { cause });
+    }
     let point;
     // PDF.js 可在缩放后重排整行。按目标词的字形范围取点，确认连续采样仍命中目标文字。
     await expect
