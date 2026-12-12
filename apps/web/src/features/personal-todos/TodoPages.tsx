@@ -565,18 +565,17 @@ export function SidelinesPage({ todos, index, selectedId }: PageProps) {
 function SidelineItem({ todo, index, selectedId }: { todo: Todo; index: TodoIndex; selectedId: string | null }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <>
-      <TodoRow
-        todo={todo}
-        index={index}
-        selectedId={selectedId}
-        expanded={expanded}
-        onToggleExpanded={() => setExpanded(value => !value)}
-      />
+    <TodoRow
+      todo={todo}
+      index={index}
+      selectedId={selectedId}
+      expanded={expanded}
+      onToggleExpanded={() => setExpanded(value => !value)}
+    >
       {expanded ? (
         <TodoTree parent={todo} index={index} selectedId={selectedId} depth={1} allowAdd={!todo.archivedAt} />
       ) : null}
-    </>
+    </TodoRow>
   );
 }
 
