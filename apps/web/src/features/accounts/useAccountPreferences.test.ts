@@ -62,6 +62,29 @@ it('偏好首次读取完成前拒绝写入，读取失败后重试成功才允�
   }
 });
 
+it('桌面缓存可离线显示，只有重新读到云端偏好才允许修改颜色', async () => {
+  const cached = {
+    source: 'cache',
+    revision: 1,
+    preferences: readAccountPreferences({ noteFontSize: 19, appearance: { mode: 'light' } })
+  };
+  const cloud = { revision: 2, preferences: readAccountPreferences({ appearance: { mode: 'dark' } }) };
+  const request = vi.fn().mockResolvedValueOnce(cached).mockResolvedValueOnce(cloud).mockResolvedValueOnce(cloud);
+  const { result } = renderHook(() => useAccountPreferences('desktop-account', request));
+  await waitFor(() => expect(result.current.preferences.noteFontSize).toBe(19));
+  expect(result.current.confirmed).toBe(false);
+  expect(result.current.error).toContain('本机缓存');
+  await act(async () => result.current.update({ appearance: { topbarColorLight: '#123456' } }));
+  expect(request).toHaveBeenCalledTimes(1);
+  await act(async () => result.current.refresh());
+  expect(result.current.error).toBe('');
+  expect(result.current.confirmed).toBe(true);
+  expect(result.current.preferences.appearance.mode).toBe('dark');
+  const patch = { appearance: { topbarColorDark: '#456789' } };
+  await act(async () => result.current.update(patch));
+  expect(request).toHaveBeenLastCalledWith('/api/account/preferences', 'PATCH', patch);
+});
+
 it('再次读取失败时保持只读，迟到的旧读取无法解锁，重试后按最新外观保存', async () => {
   const light = { revision: 1, preferences: readAccountPreferences({ appearance: { mode: 'light' } }) };
   const dark = { revision: 2, preferences: readAccountPreferences({ appearance: { mode: 'dark' } }) };

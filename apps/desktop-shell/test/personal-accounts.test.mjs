@@ -77,6 +77,10 @@ test('候选 Mac 应用用钥匙串恢复离线账号，取消退出及换号均
       await page.getByRole('button', { name: '只属于甲' }).click();
       await expect(page.getByLabel('正文')).toHaveValue('断网后保存的正文');
       await expect(page.getByLabel('正文')).toHaveCSS('font-size', '19px');
+      await page.getByRole('button', { name: '账号设置' }).click();
+      await expect(page.getByText(/当前显示本机缓存/)).toBeVisible();
+      await expect(page.getByRole('textbox', { name: '十六进制颜色' })).toBeDisabled();
+      await page.getByRole('button', { name: '账号设置' }).click();
       await page.getByRole('button', { name: '退出登录' }).click();
       await page.getByRole('button', { name: '取消' }).click();
       await expect(page.getByLabel('正文')).toHaveValue('断网后保存的正文');

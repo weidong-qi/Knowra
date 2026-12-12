@@ -396,7 +396,9 @@ export function createSyncEngine(
       } catch (failure) {
         if (meta('safetyPause')) throw syncSafetyError(meta('safetyPause'));
         // 只处理本轮首次发送的明确拒绝；过期/复用 ID 不证明原请求从未执行。
-        const uncertain = ['OPERATION_REUSED', 'SYNC_OPERATION_EXPIRED', 'DATASET_CHANGED'].includes(failure.code);
+        const serverFailure = account && failure.status >= 500 && failure.status < 600;
+        const uncertain =
+          serverFailure || ['OPERATION_REUSED', 'SYNC_OPERATION_EXPIRED', 'DATASET_CHANGED'].includes(failure.code);
         if (
           !uncertain &&
           ['AUTH_REQUIRED', 'SYNC_CLIENT_UPGRADE_REQUIRED', 'SYNC_DEVICE_NOT_ENABLED', 'SYNC_PUSH_PAUSED'].includes(
@@ -417,9 +419,9 @@ export function createSyncEngine(
             clearExamFocusReviewUpload(db);
           });
         } else {
-          const pause = store.metadataTransaction(db =>
-            pauseUncertainSync(db, operation, failure.code ?? 'upload-failed')
-          );
+          // 代理可能在云端提交后才返回 5xx，重试时必须先核对原批次回执。
+          const reason = serverFailure ? 'CLOUD_SERVICE_UNAVAILABLE' : (failure.code ?? 'upload-failed');
+          const pause = store.metadataTransaction(db => pauseUncertainSync(db, operation, reason));
           throw syncSafetyError(pause);
         }
         throw failure;
@@ -463,7 +465,9 @@ export function createSyncEngine(
     if (
       !account ||
       !pause ||
-      !/^(?:SYNC_NETWORK_|SYNC_CONNECTION_|SYNC_UPLOAD_TIMEOUT$|unconfirmed-sending-upload$)/.test(pause.reason)
+      !/^(?:SYNC_NETWORK_|SYNC_CONNECTION_|SYNC_UPLOAD_TIMEOUT$|CLOUD_SERVICE_UNAVAILABLE$|unconfirmed-sending-upload$)/.test(
+        pause.reason
+      )
     )
       return;
     const operation = meta('entityUpload');

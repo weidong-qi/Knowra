@@ -45,9 +45,13 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
     await writes.current;
     if (!mounted.current || read !== latestRead.current) return;
     try {
-      const result = await request<SavedPreferences>(endpoint);
+      const result = await request<SavedPreferences & { source?: 'cache' }>(endpoint);
       if (mounted.current && read === latestRead.current) {
         accept(result);
+        if (result.source === 'cache') {
+          setError('当前显示本机缓存，重新读取云端偏好后可编辑。');
+          return;
+        }
         setConfirmedRead(read);
         setError('');
       }

@@ -131,7 +131,7 @@ export function openAccountProfile({ root, origin, device, fetcher, autoSync = t
           const value = store.readSync(
             db => db.prepare("SELECT value FROM metadata WHERE key='accountPreferences'").get()?.value
           );
-          if (value) return sendJson(response, 200, { data: JSON.parse(value) });
+          if (value) return sendJson(response, 200, { data: { ...JSON.parse(value), source: 'cache' } });
         }
         if (error.statusCode === 401)
           throw createAppError('DEVICE_LOGIN_REQUIRED', '请重新认证以访问云端，本机笔记仍可编辑。', 409);
