@@ -39,6 +39,18 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding-inline: 12px;
+  border-radius: var(--radius-panel);
+  background-color: var(--shell-topbar-color, var(--surface-chrome));
+}
+.preferenceFields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.preferenceFields:disabled {
+  opacity: 0.65;
 }
 .notes {
   display: grid;
@@ -63,4 +75,17 @@
   .notes .form {
     padding: 12px;
   }
+}
+
+.workspace {
+  color: var(--text-primary);
+}
+.notes[data-sidebar-open='false'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.list[hidden] {
+  display: none;
+}
+.notes textarea {
+  font-size: var(--note-font-size);
 }

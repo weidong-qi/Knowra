@@ -22,7 +22,7 @@ async function accountFetch(
   method = 'GET',
   sessionId?: string,
   body?: object,
-  browserScope?: string
+  headers?: Record<string, string>
 ) {
   const response = await fetch(path, {
     method,
@@ -30,9 +30,9 @@ async function accountFetch(
     cache: 'no-store',
     credentials: 'same-origin',
     headers: {
+      ...headers,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(sessionId ? { 'X-Knowra-Session': sessionId } : {}),
-      ...(browserScope ? { 'X-Knowra-Browser': browserScope } : {})
+      ...(sessionId ? { 'X-Knowra-Session': sessionId } : {})
     },
     body: body ? JSON.stringify(body) : undefined
   });
@@ -54,9 +54,9 @@ export async function accountRequest<T>(
   method = 'GET',
   sessionId?: string,
   body?: object,
-  browserScope?: string
+  headers?: Record<string, string>
 ): Promise<T> {
-  const payload = await (await accountFetch(path, signal, method, sessionId, body, browserScope)).json();
+  const payload = await (await accountFetch(path, signal, method, sessionId, body, headers)).json();
   signal.throwIfAborted();
   return payload.data as T;
 }

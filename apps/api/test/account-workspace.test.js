@@ -24,9 +24,9 @@ async function waitFor(promise) {
   }
 }
 
-async function withAccounts(run) {
+export async function withAccounts(run, options) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'knowra-private-spaces-'));
-  const accounts = createAccountDirectory(root);
+  const accounts = createAccountDirectory(root, options);
   const server = createServer({ accounts, secureCookies: false });
   try {
     server.listen(0, '127.0.0.1');

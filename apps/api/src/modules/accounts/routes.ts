@@ -1,3 +1,4 @@
+import { createAccountPreferences } from './preferences.ts';
 import { createAccountWorkspacePool, type CreateWorkspaceRoutes } from './workspace-pool.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accountClientAddressHeader, requestClientAddress } from '@study-accelerator/shared/http-origin';
@@ -25,6 +26,7 @@ export function createAccountRoutes(
   createRoutes: CreateWorkspaceRoutes
 ) {
   const pool = createAccountWorkspacePool(accounts, createRoutes);
+  const preferences = createAccountPreferences(accounts.db);
   const sessions = createWebSessions(accounts.db, now);
   const cookieName = secureCookies ? '__Host-knowra_session' : 'knowra_session';
   const sessionCookie = new RegExp(`^${cookieName}(?:-[a-f0-9-]{36})?$`);
@@ -101,6 +103,17 @@ export function createAccountRoutes(
       return;
     }
     bindBodyAuthorization(request, requireSession);
+    if (pathname === '/api/account/preferences') {
+      if (method === 'GET') {
+        sendJson(response, 200, { data: preferences.read(session.id) });
+        return;
+      }
+      if (method === 'PATCH') {
+        const patch = await parseBody(request, { limitBytes: 4096 });
+        sendJson(response, 200, { data: preferences.update(session.id, patch) });
+        return;
+      }
+    }
     await pool.dispatch(session.id, request, response, url, requireSession);
   }
   return { dispatch, close: pool.close };

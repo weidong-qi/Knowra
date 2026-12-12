@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./account-preferences": {
+      "types": "./src/account-preferences.d.ts",
+      "default": "./src/account-preferences.js"
+    },
     "./tag-colors": {
       "types": "./src/tag-colors.d.ts",
       "default": "./src/tag-colors.js"

@@ -32,6 +32,7 @@ it('退出会卸载旧工作区并中止读取，迟到的笔记不会再次显�
           finish = resolve;
         });
       }
+      if (url === '/api/account/preferences') return response({ revision: 0, preferences: {} });
       if (url === '/api/auth/logout') return response(null);
       return response(session);
     })

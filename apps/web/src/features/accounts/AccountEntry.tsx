@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { ScopedAppearanceProvider } from '../../components/ui/overlay/ScopedAppearance';
+import { notesIndexAppearanceProps } from '../notes/NotesIndexAppearance';
+import { readNotesSidebarPreference, writeNotesSidebarPreference } from '../settings/preferences';
+import { AccountSettings } from './AccountSettings';
+import { useAccountPreferences } from './useAccountPreferences';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Button, TextField } from '../../components/ui';
 import { AccountNotes, type WorkspaceRequest } from './AccountNotes';
 import { accountBrowserScope } from './accountBrowser';
@@ -87,9 +92,9 @@ interface WorkspaceProps {
 function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }: WorkspaceProps) {
   const { sessionId } = session;
   const request: WorkspaceRequest = useCallback(
-    async <T,>(path: string, method = 'GET', body?: object) => {
+    async <T,>(path: string, method = 'GET', body?: object, headers?: Record<string, string>) => {
       try {
-        return await accountRequest<T>(path, scope.signal, method, sessionId, body);
+        return await accountRequest<T>(path, scope.signal, method, sessionId, body, headers);
       } catch (error) {
         if (!scope.signal.aborted && expired(error)) onExpired();
         throw error;
@@ -97,6 +102,20 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
     },
     [sessionId, scope, onExpired]
   );
+  const { preferences, confirmed, update, pending, error, refresh } = useAccountPreferences(session.id, request);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(readNotesSidebarPreference);
+  const appearance = notesIndexAppearanceProps(preferences.appearance);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const previous = root.dataset.reduceMotion;
+    if (preferences.reduceMotion) root.dataset.reduceMotion = 'true';
+    else delete root.dataset.reduceMotion;
+    return () => {
+      if (previous === undefined) delete root.dataset.reduceMotion;
+      else root.dataset.reduceMotion = previous;
+    };
+  }, [preferences.reduceMotion]);
   const readFile = useCallback(
     async (path: string) => {
       try {
@@ -143,14 +162,52 @@ function Workspace({ session, scope, inactive, onExpired, onActivity, onLogout }
     };
   }, [request, onActivity]);
   return (
-    <div className={styles.workspace} inert={inactive}>
-      <header className={styles.toolbar}>
-        <h1>个人工作区</h1>
-        <span>{session.username}</span>
-        <Button onPress={onLogout}>退出登录</Button>
-      </header>
-      <AccountNotes request={request} readFile={readFile} />
-    </div>
+    <ScopedAppearanceProvider value={appearance}>
+      <div
+        {...appearance}
+        className={appearance.className + ' ' + styles.workspace}
+        style={{ ...appearance.style, '--note-font-size': preferences.noteFontSize + 'px' } as CSSProperties}
+        inert={inactive}
+      >
+        <header className={styles.toolbar}>
+          <h1>个人工作区</h1>
+          <span>{session.username}</span>
+          <Button
+            aria-pressed={sidebarOpen}
+            onPress={() => {
+              const next = !sidebarOpen;
+              setSidebarOpen(next);
+              writeNotesSidebarPreference(next);
+            }}
+          >
+            {sidebarOpen ? '收起笔记侧栏' : '展开笔记侧栏'}
+          </Button>
+          <Button aria-expanded={settingsOpen} onPress={() => setSettingsOpen(!settingsOpen)}>
+            账号设置
+          </Button>
+          <Button onPress={onLogout}>退出登录</Button>
+        </header>
+        {settingsOpen && !confirmed && !error && <p role="status">正在读取账号偏好…</p>}
+        {error && (
+          <p role="alert">
+            {error} <Button onPress={() => void refresh()}>重新读取偏好</Button>
+          </p>
+        )}
+        {settingsOpen && (
+          <AccountSettings
+            inactive={inactive}
+            preferences={preferences}
+            preferencesReadOnly={!confirmed}
+            update={update}
+            request={request}
+          />
+        )}
+        {pending > 0 && <p role="status">正在保存账号偏好…</p>}
+        <div hidden={settingsOpen}>
+          <AccountNotes request={request} readFile={readFile} sidebarOpen={sidebarOpen} />
+        </div>
+      </div>
+    </ScopedAppearanceProvider>
   );
 }
 
@@ -160,8 +217,19 @@ export function AccountEntry() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [checkFailed, setCheckFailed] = useState(false);
+  const [checking, setChecking] = useState(false);
   const page = useRef<HTMLElement>(null);
   const [verified, markVerified] = useState(0);
+  const pauseWorkspace = useCallback(() => {
+    page.current?.setAttribute('data-checking', '');
+    setChecking(true);
+  }, []);
+  const resumeWorkspace = useCallback(() => {
+    if (!document.hidden) {
+      setChecking(false);
+      markVerified(value => value + 1);
+    }
+  }, []);
   useLayoutEffect(() => {
     if (verified && !document.hidden) page.current?.removeAttribute('data-checking');
   }, [verified]);
@@ -201,7 +269,7 @@ export function AccountEntry() {
     async (trigger: 'foreground' | 'timer' = 'foreground') => {
       if (loggingOut.current || signingIn.current) return;
       const signal = begin();
-      if (trigger === 'foreground') page.current?.setAttribute('data-checking', '');
+      if (trigger === 'foreground') pauseWorkspace();
       try {
         const next = await accountRequest<AccountSession>('/api/auth/session', signal);
         const previous = current.current;
@@ -211,7 +279,7 @@ export function AccountEntry() {
         setCheckFailed(false);
         setError('');
         setReady(true);
-        markVerified(value => value + 1);
+        resumeWorkspace();
       } catch (e) {
         if (signal.aborted) return;
         if (expired(e)) {
@@ -219,22 +287,21 @@ export function AccountEntry() {
           setCheckFailed(false);
           setReady(true);
           setError('');
-          markVerified(value => value + 1);
+          resumeWorkspace();
         } else {
-          page.current?.setAttribute('data-checking', '');
+          pauseWorkspace();
           setCheckFailed(true);
           setReady(false);
           setError('无法确认登录状态，请重试。');
         }
       }
     },
-    [accept, begin]
+    [accept, begin, pauseWorkspace, resumeWorkspace]
   );
   useEffect(() => {
     void check();
-    const hide = () => page.current?.setAttribute('data-checking', '');
     const visibility = () => {
-      if (document.hidden) hide();
+      if (document.hidden) pauseWorkspace();
       else void check();
     };
     const restored = (event: PageTransitionEvent) => {
@@ -243,7 +310,7 @@ export function AccountEntry() {
     const changed = (event: StorageEvent) => {
       if (event.key === sessionEvent) void check();
     };
-    window.addEventListener('pagehide', hide);
+    window.addEventListener('pagehide', pauseWorkspace);
     window.addEventListener('pageshow', restored);
     window.addEventListener('storage', changed);
     document.addEventListener('visibilitychange', visibility);
@@ -251,12 +318,12 @@ export function AccountEntry() {
       scope.current.abort();
       scope.current = new AbortController();
       operation.current.abort();
-      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pagehide', pauseWorkspace);
       window.removeEventListener('pageshow', restored);
       window.removeEventListener('storage', changed);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [check]);
+  }, [check, pauseWorkspace]);
   useEffect(() => {
     if (!session) return;
     const delay = Math.min(maxTimerDelay, Math.max(0, session.checkAt - performance.now()));
@@ -271,14 +338,9 @@ export function AccountEntry() {
     setError('');
     try {
       const browserScope = await accountBrowserScope();
-      const next = await accountRequest<AccountSession>(
-        '/api/auth/' + mode,
-        signal,
-        'POST',
-        undefined,
-        credentials,
-        browserScope
-      );
+      const next = await accountRequest<AccountSession>('/api/auth/' + mode, signal, 'POST', undefined, credentials, {
+        'X-Knowra-Browser': browserScope
+      });
       if (browserScope !== (await accountBrowserScope())) {
         setError('本次登录已因浏览器退出而取消，请重新登录。');
         return;
@@ -287,7 +349,7 @@ export function AccountEntry() {
       accept(next);
       setCheckFailed(false);
       setReady(true);
-      markVerified(value => value + 1);
+      resumeWorkspace();
       announceChange();
     } catch (e) {
       if (!signal.aborted) setError((e as Error).message);
@@ -314,7 +376,7 @@ export function AccountEntry() {
         'POST',
         session.sessionId,
         undefined,
-        pending.browserScope ?? undefined
+        pending.browserScope ? { 'X-Knowra-Browser': pending.browserScope } : undefined
       );
     } catch (e) {
       if (!expired(e)) {
@@ -339,7 +401,7 @@ export function AccountEntry() {
           key={session.sessionId}
           session={session}
           scope={scope.current}
-          inactive={checkFailed}
+          inactive={checking}
           onActivity={onActivity}
           onExpired={onExpired}
           onLogout={() => void signOut()}

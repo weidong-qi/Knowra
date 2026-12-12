@@ -25,12 +25,19 @@ interface NoteConflict {
   latest?: Note;
   choices?: Partial<Record<NoteField, ConflictChoice>>;
 }
-export type WorkspaceRequest = <T>(path: string, method?: string, body?: object) => Promise<T>;
+export type WorkspaceRequest = <T>(
+  path: string,
+  method?: string,
+  body?: object,
+  headers?: Record<string, string>
+) => Promise<T>;
 
 export function AccountNotes({
   request,
-  readFile
+  readFile,
+  sidebarOpen
 }: {
+  sidebarOpen: boolean;
   request: WorkspaceRequest;
   readFile: (path: string) => Promise<Blob>;
 }) {
@@ -157,8 +164,8 @@ export function AccountNotes({
     }
   }
   return (
-    <section className={styles.notes} aria-label="个人笔记">
-      <div className={styles.list}>
+    <section className={styles.notes} data-sidebar-open={sidebarOpen} aria-label="个人笔记">
+      <div className={styles.list} hidden={!sidebarOpen}>
         <h2>我的笔记</h2>
         <Button
           onPress={() => {

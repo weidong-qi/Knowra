@@ -515,23 +515,25 @@ export function configureLocalAi(
     storageRootDir,
     uploadsDir,
     ownerId,
-    accountCredentialFile
+    accountCredentialFile,
+    providerFetch
   }: {
     dataStore: FileDataStore;
     storageRootDir: string;
     uploadsDir: string;
     ownerId?: string;
     accountCredentialFile?: string;
+    providerFetch?: typeof fetch;
   }
 ) {
-  const modelSettings = createModelSettingsService({ filePath: accountCredentialFile });
-  // 账号凭据的管理入口随阶段 4 开放。现有单库继续使用原设置。
-  if (!accountCredentialFile) context.http.modelSettings = modelSettings;
+  const modelSettings = createModelSettingsService({ filePath: accountCredentialFile, fetchImpl: providerFetch });
+  context.http.modelSettings = modelSettings;
   context.http.aiFeatures = createAiFeatureSettings({ filePath: path.join(storageRootDir, 'ai-features.json') });
   context.http.aiBudget = dataStore.aiBudgetAuthority;
   context.ai = createOptionalAiRuntime(
     {
       modelSettings,
+      fetchImpl: providerFetch,
       repository: dataStore.aiRepository,
       uploadsDir,
       balanceFile: path.join(storageRootDir, 'ai-balance.json'),
@@ -546,7 +548,7 @@ export function configureLocalAi(
       priceProfile: reviewedDeepSeekPriceProfile,
       // 每个提炼回合开始时读取当前开关；关闭（默认）时模型拿不到 knowledge_propose。
       knowledgeProposals: async () => (await context.http.aiFeatures!.get()).knowledgeProposals,
-      allowExternal: !accountCredentialFile && process.env.KNOWRA_AI_EGRESS_ENABLED !== '0',
+      allowExternal: process.env.KNOWRA_AI_EGRESS_ENABLED !== '0',
       contextSources: {
         ...context.modules.knowledge.repositories,
         ownerId: resolveOwnerId(ownerId, dataStore.state.spaces),
