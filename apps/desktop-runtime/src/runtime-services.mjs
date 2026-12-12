@@ -25,18 +25,25 @@ export function createRuntimeServices({
   credentialSource = null,
   aiRuntimeFactory = createOptionalAiRuntime
 }) {
+  const ownerId = syncOptions.account?.id ?? 'demo';
   const store = createSqliteDataStore(path.join(dataDirectory, 'local.sqlite'));
   try {
     const context = createAppContext({
       dataStore: store,
       storageRootDir: dataDirectory,
       uploadsDir: path.join(dataDirectory, 'uploads'),
-      ownerId: 'demo',
+      ownerId,
+      ...(syncOptions.account ? { legacyUploadsDirs: [] } : {}),
       authorizeTaskWorkspace: (ctx, scope) =>
-        ctx.actor?.kind === 'user' ? ctx.actor.id === 'demo' : authorizeTaskMcpContext(ctx, scope),
+        ctx.actor?.kind === 'user' ? ctx.actor.id === ownerId : authorizeTaskMcpContext(ctx, scope),
       // 连续自动保存只保留检查点，避免历史版本随编辑时长无限增长。
       noteVersionCoalescing: { canDiscard: createNoteVersionDiscardGate(store) }
     });
+    if (syncOptions.account) {
+      const createNote = context.http.knowledge.createNote;
+      context.http.knowledge.createNote = input =>
+        createNote({ ...input, spaceId: input.spaceId ?? 'space-' + ownerId });
+    }
     // 复用业务规则，但本地更新时间不能在同一毫秒内重复。
     const noteService = context.modules.knowledge.noteService;
     const updateNote = noteService.updateNote.bind(noteService);
@@ -143,7 +150,7 @@ export function createRuntimeServices({
             contextSources: {
               ...context.modules.knowledge.repositories,
               spaceRepository: context.modules.knowledge.repositories.knowledgeSpaceRepository,
-              ownerId: 'demo'
+              ownerId
             }
           },
           { enabled: true, unavailableReason: aiUnavailableReason, logger }
@@ -152,7 +159,7 @@ export function createRuntimeServices({
         logger.warn?.('AI plugin assembly failed', { code: 'AI_ASSEMBLY_FAILED' });
         context.ai = createUnavailableAiRuntime('AI 组件装配失败，核心资料仍可使用。');
       }
-    context.aiOwnerId = 'demo';
+    context.aiOwnerId = ownerId;
     context.aiLocation = 'local';
     const aiLifecycle = aiRuntimeLifecycle(context.ai);
     const configureSync = sync.configure.bind(sync);

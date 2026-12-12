@@ -28,8 +28,12 @@ fs.mkdirSync(staging, { recursive: true });
 for (const name of SHELL_FILES)
   fs.copyFileSync(path.join(repo, 'apps/desktop-shell/src', name), path.join(staging, name));
 await build({
-  entryPoints: [path.join(repo, 'apps/desktop-shell/src/runtime-entry.mjs')],
-  outfile: path.join(staging, 'runtime.mjs'),
+  entryPoints: {
+    runtime: path.join(repo, 'apps/desktop-shell/src/runtime-entry.mjs'),
+    'account-runtime': path.join(repo, 'apps/desktop-shell/src/account-runtime-entry.mjs')
+  },
+  outdir: staging,
+  outExtension: { '.js': '.mjs' },
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -73,7 +77,7 @@ fs.writeFileSync(
     name: 'knowra-desktop',
     productName: '知境·Knowra',
     version,
-    main: 'main.cjs',
+    main: 'launcher.cjs',
     description: '知境·Knowra 个人离线知识工作台',
     author: 'Knowra',
     private: true

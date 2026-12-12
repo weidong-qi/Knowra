@@ -28,7 +28,7 @@ export async function proxyApiRequest({
   if (
     personalAccounts &&
     request.method === 'POST' &&
-    ['/api/auth/login', '/api/auth/register'].includes(url.pathname)
+    /^\/api\/auth\/(?:device\/)?(?:login|register)$/.test(url.pathname)
   ) {
     const client = requestClientAddress(request, { trustProxy });
     if (client) headers[accountClientAddressHeader] = client;

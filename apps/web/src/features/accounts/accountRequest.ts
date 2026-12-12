@@ -1,4 +1,5 @@
 export interface AccountSession {
+  desktop?: boolean;
   id: string;
   username: string;
   sessionId: string;

@@ -1,3 +1,4 @@
+import { createDeviceCredentials } from './devices.ts';
 import { createAccountPreferences } from './preferences.ts';
 import { createAccountWorkspacePool, type CreateWorkspaceRoutes } from './workspace-pool.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -26,6 +27,7 @@ export function createAccountRoutes(
   createRoutes: CreateWorkspaceRoutes
 ) {
   const pool = createAccountWorkspacePool(accounts, createRoutes);
+  const devices = createDeviceCredentials(accounts.db, now);
   const preferences = createAccountPreferences(accounts.db);
   const sessions = createWebSessions(accounts.db, now);
   const cookieName = secureCookies ? '__Host-knowra_session' : 'knowra_session';
@@ -48,17 +50,25 @@ export function createAccountRoutes(
       );
     const method = request.method;
     const pathname = url.pathname;
-    if (method === 'POST' && (pathname === '/api/auth/register' || pathname === '/api/auth/login')) {
+    const login = /^\/api\/auth\/(device\/)?(login|register)$/.exec(pathname);
+    if (method === 'POST' && login) {
       const source = requestClientAddress(request, {
         trustProxy: trustAccountProxy,
         header: accountClientAddressHeader
       });
       sessions.checkAttempts('source:' + (source ?? ''), 120);
       const input = readCredentials(await parseBody(request, { limitBytes: 4096 }));
+      const register = login[2] === 'register';
+      const bucket = '/api/auth/' + login[2] + ':' + input.username;
+      if (login[1]) {
+        sessions.checkAttempts(bucket, 15);
+        const account = register ? await accounts.register(input) : await accounts.authenticate(input);
+        sendJson(response, register ? 201 : 200, { data: { ...account, ...devices.issue(account.id) } });
+        return;
+      }
       const browser = readBrowserLogin(request);
       if (!browser) throw createAppError('ACCOUNT_BROWSER_REQUIRED', '请刷新页面后重新登录。', 400);
-      sessions.checkAttempts(pathname + ':' + input.username, 15);
-      const register = pathname === '/api/auth/register';
+      sessions.checkAttempts(bucket, 15);
       const attempt = sessions.beginBrowserLogin(browser);
       try {
         const account = register ? await accounts.register(input) : await accounts.authenticate(input);
@@ -84,6 +94,29 @@ export function createAccountRoutes(
       sendJson(response, 200, { data: requireSession(false).session });
       return;
     }
+    const deviceToken = request.headers['x-knowra-device'];
+    const authorizeDevice = () => devices.require(deviceToken, request.headers['x-knowra-account']);
+    if (deviceToken !== undefined) {
+      const device = authorizeDevice();
+      if (method === 'POST' && pathname === '/api/auth/device/renew') {
+        sendJson(response, 200, { data: devices.renew(device.deviceId) });
+        return;
+      }
+      if (method === 'POST' && pathname === '/api/auth/device/revoke') {
+        devices.revoke(device.id, device.deviceId);
+        sendJson(response, 200, { data: null });
+        return;
+      }
+      const allowed =
+        pathname.startsWith('/api/sync/') ||
+        pathname === '/api/account/preferences' ||
+        /^\/api\/ai\/model-settings(?:\/check)?$/.test(pathname) ||
+        (method === 'GET' &&
+          (pathname === '/api/ai/assistant/status' ||
+            /^\/api\/storage\/(?:attachments\/[^/]+\/content|pdf-files\/[^/]+)$/.test(pathname)));
+      if (method === 'GET' && pathname === '/api/sync/status') devices.renewActive(device.deviceId);
+      if (!allowed) throw createAppError('DEVICE_SCOPE_DENIED', '设备凭据不适用于此操作。', 403);
+    }
     if (method === 'POST' && pathname === '/api/auth/logout') {
       const sessionId = request.headers['x-knowra-session'];
       const bound = typeof sessionId === 'string' ? sessions.resolve(tokens, sessionId) : null;
@@ -94,15 +127,27 @@ export function createAccountRoutes(
       sendJson(response, 200, { data: null });
       return;
     }
-    const { session, token } = requireSession();
     if (method === 'POST' && pathname === '/api/auth/activity') {
+      const { session, token } = requireSession();
       if (!sessions.touch(token)) throw createAppError('ACCOUNT_SESSION_REQUIRED', '请重新登录。', 401);
       // 浏览器可能在新登录之后才收到这条响应。续期只写入原会话自己的 Cookie 名称。
       response.setHeader('Set-Cookie', cookie(`${cookieName}-${session.sessionId}`, token, inactivityWindow / 1000));
       sendJson(response, 200, { data: sessions.current(token) });
       return;
     }
-    bindBodyAuthorization(request, requireSession);
+    const authorize = deviceToken === undefined ? () => requireSession().session : authorizeDevice;
+    const session = authorize();
+    if (pathname === '/api/account/devices' && method === 'GET') {
+      sendJson(response, 200, { data: devices.list(session.id) });
+      return;
+    }
+    const devicePath = /^\/api\/account\/devices\/([a-zA-Z0-9-]+)$/.exec(pathname);
+    if (devicePath && method === 'DELETE') {
+      devices.revoke(session.id, devicePath[1]!);
+      sendJson(response, 200, { data: null });
+      return;
+    }
+    bindBodyAuthorization(request, authorize);
     if (pathname === '/api/account/preferences') {
       if (method === 'GET') {
         sendJson(response, 200, { data: preferences.read(session.id) });
@@ -114,7 +159,7 @@ export function createAccountRoutes(
         return;
       }
     }
-    await pool.dispatch(session.id, request, response, url, requireSession);
+    await pool.dispatch(session.id, request, response, url, authorize);
   }
   return { dispatch, close: pool.close };
 }
