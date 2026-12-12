@@ -100,12 +100,14 @@ export interface PdfServiceOptions extends Partial<Pick<PdfRepositoryOptions, 'd
   ownerId: string;
   uploadsDir: string;
   storageRootDir: string;
+  archiveDirectories?: { exportsDir: string; tempDir: string };
   maintenanceGate?: ReturnType<typeof createMaintenanceGate> | null;
   beforeImport?: () => Promise<unknown>;
 }
 export interface PdfArchiveOptions extends Pick<PdfRepositoryOptions, 'dataStore' | 'db' | 'postgres' | 'ownerId'> {
   files: ReturnType<typeof createPdfFiles>;
   storageRootDir: string;
+  archiveDirectories?: { exportsDir: string; tempDir: string };
   maintenanceGate?: ReturnType<typeof createMaintenanceGate> | null;
   beforeImport?: () => Promise<unknown>;
 }

@@ -1,3 +1,4 @@
+import { createAccountRoutes, type AccountServerOptions } from './modules/accounts/routes.ts';
 import { handleKnowledgeConceptRoute } from './modules/knowledge-concepts/routes.ts';
 import { handlePdfRoute } from './modules/pdf/routes.ts';
 import { createTaskWorkspaceService } from './modules/task-workspaces/service.ts';
@@ -56,11 +57,10 @@ export interface ApiServer extends http.Server {
   closeAi: () => Promise<void>;
 }
 
-export function createServer({ appContext, cors = {}, logger = console }: ServerOptions): ApiServer {
+function createWorkspaceRoutes(appContext: ServerAppContext, logger: NonNullable<ServerOptions['logger']>) {
   const taskWorkspaces = appContext.taskWorkspaces ?? createTaskWorkspaceService({ store: null });
   const taskWorkspaceContext =
     appContext.taskWorkspaceContext ?? (() => ({ actor: { kind: 'user' as const, id: 'unavailable' } }));
-  const allowedOrigins = cors.allowedOrigins ?? [];
   const extraction = createKnowledgeExtractionHttpService({
     tasks: appContext.knowledgeExtractionTasks,
     location: appContext.aiLocation ?? 'server',
@@ -76,56 +76,25 @@ export function createServer({ appContext, cors = {}, logger = console }: Server
         })
       : null;
   const aiLifecycle = aiRuntimeLifecycle(appContext.ai);
-  const aiRecovery =
+  let recovering = true;
+  const aiRecovery = (
     appContext.aiLocation === 'local'
       ? Promise.resolve()
       : aiLifecycle
           .recover()
           .catch(error =>
             logger.warn?.('AI task recovery failed', { code: (error as AppError).code ?? 'AI_RECOVERY_FAILED' })
-          );
+          )
+  ).finally(() => {
+    recovering = false;
+  });
 
-  const server = http.createServer(async (request, response) => {
-    try {
-      const url = new URL(request.url!, 'http://localhost');
+  return {
+    busy: () => recovering || Boolean(appContext.ai?.agent?.isBusy?.() || appContext.ai?.worker?.isBusy?.()),
+    close: aiLifecycle.close,
+    async dispatch(request: http.IncomingMessage, response: http.ServerResponse, url: URL) {
+      if (url.pathname.startsWith('/api/ai/')) await aiRecovery;
       const { knowledge, storage } = appContext.http;
-
-      applyCorsHeaders(response, request, allowedOrigins);
-      if (handleCorsPreflight({ request, response, allowedOrigins })) {
-        return;
-      }
-      if (
-        isWriteMethod(request.method) &&
-        !(
-          writeOriginDecision as (
-            request: http.IncomingMessage,
-            options: { allowedOrigins: string[] }
-          ) => ReturnType<typeof writeOriginDecision>
-        )(request, { allowedOrigins }).allowed
-      ) {
-        sendError(response, 403, 'REQUEST_ORIGIN_FORBIDDEN', '写入请求来源不被允许');
-        return;
-      }
-
-      if (request.method === 'GET' && url.pathname === '/') {
-        sendJson(response, 200, {
-          data: {
-            name: '知境·Knowra API',
-            health: '/api/health'
-          }
-        });
-        return;
-      }
-
-      if (request.method === 'GET' && url.pathname === '/api/health') {
-        sendJson(response, 200, {
-          data: {
-            status: 'ok'
-          }
-        });
-        return;
-      }
-
       if (
         await handleTaskWorkspaceRoute({
           request,
@@ -175,13 +144,9 @@ export function createServer({ appContext, cors = {}, logger = console }: Server
         return;
       if (await handleAiAccessRoute({ request, response, url, access: appContext.ai?.access })) return;
       if (await handleActionRoute({ request, response, url, actions: appContext.ai?.actions })) return;
-      if (url.pathname.startsWith('/api/ai/conversations/') && url.pathname.split('/')[5] === 'attachments')
-        await aiRecovery;
       if (await handleConversationAttachmentRoute({ request, response, url, attachments: appContext.ai?.attachments }))
         return;
       if (await handleConversationRoute({ request, response, url, conversation: appContext.ai?.conversation })) return;
-      if (url.pathname.startsWith('/api/ai/assistant')) await aiRecovery;
-      if (url.pathname.startsWith('/api/ai/conversations')) await aiRecovery;
       if (await handleAssistantRoute({ request, response, url, assistant })) return;
 
       if (await handleKnowledgeRoute({ request, response, url, knowledge })) {
@@ -194,6 +159,72 @@ export function createServer({ appContext, cors = {}, logger = console }: Server
           message: 'Route not found'
         }
       });
+    }
+  };
+}
+
+export function createServer(
+  options: ServerOptions | (Omit<ServerOptions, 'appContext'> & AccountServerOptions)
+): ApiServer {
+  const { cors = {}, logger = console } = options;
+  const allowedOrigins = cors.allowedOrigins ?? [];
+  const routes =
+    'accounts' in options
+      ? createAccountRoutes(options, context => {
+          const routes = createWorkspaceRoutes(context, logger);
+          return {
+            ...routes,
+            async close() {
+              try {
+                await context.close?.();
+              } finally {
+                context.http.pdf.archive.close();
+              }
+            }
+          };
+        })
+      : createWorkspaceRoutes(options.appContext, logger);
+  const server = http.createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url!, 'http://localhost');
+
+      applyCorsHeaders(response, request, allowedOrigins);
+      if (handleCorsPreflight({ request, response, allowedOrigins })) {
+        return;
+      }
+      if (
+        isWriteMethod(request.method) &&
+        !(
+          writeOriginDecision as (
+            request: http.IncomingMessage,
+            options: { allowedOrigins: string[] }
+          ) => ReturnType<typeof writeOriginDecision>
+        )(request, { allowedOrigins }).allowed
+      ) {
+        sendError(response, 403, 'REQUEST_ORIGIN_FORBIDDEN', '写入请求来源不被允许');
+        return;
+      }
+
+      if (request.method === 'GET' && url.pathname === '/') {
+        sendJson(response, 200, {
+          data: {
+            name: '知境·Knowra API',
+            health: '/api/health'
+          }
+        });
+        return;
+      }
+
+      if (request.method === 'GET' && url.pathname === '/api/health') {
+        sendJson(response, 200, {
+          data: {
+            status: 'ok'
+          }
+        });
+        return;
+      }
+
+      await routes.dispatch(request, response, url);
     } catch (error) {
       if (response.headersSent || response.destroyed) {
         response.destroy();
@@ -214,6 +245,6 @@ export function createServer({ appContext, cors = {}, logger = console }: Server
   // 保留对外 5 秒的空闲提示，但延后实际断开，避免代理收到 ECONNRESET。
   server.keepAliveTimeoutBuffer = 60_000;
   // 原生 close/close 事件仍只表示网络关闭；持库宿主另等 closeAi 或 context.close。
-  server.closeAi = aiLifecycle.close;
+  server.closeAi = routes.close;
   return server;
 }

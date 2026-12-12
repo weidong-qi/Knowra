@@ -18,17 +18,21 @@ const CONTENT_TYPES = new Map([
   ['.woff2', 'font/woff2']
 ]);
 
-export function serveV4Asset({ request, response, pathname, distRoot }) {
+export function serveV4Asset({ request, response, pathname, distRoot, personalAccounts = false }) {
   const assetPath = resolveAssetPath(pathname, distRoot);
   if (!assetPath) return false;
 
   const stats = fs.statSync(assetPath);
-  const etag = `W/"${stats.size}-${Math.trunc(stats.mtimeMs)}"`;
   const isEntry = path.basename(assetPath) === 'index.html';
+  const accountEntry =
+    isEntry && personalAccounts
+      ? fs.readFileSync(assetPath, 'utf8').replace('<html ', '<html data-personal-accounts ')
+      : null;
+  const etag = `W/"${stats.size}-${Math.trunc(stats.mtimeMs)}${accountEntry ? '-accounts' : ''}"`;
   const isHashedAsset = assetPath.startsWith(path.join(distRoot, 'assets') + path.sep);
   const headers = {
     'Content-Type': CONTENT_TYPES.get(path.extname(assetPath).toLowerCase()) ?? 'application/octet-stream',
-    'Content-Length': stats.size,
+    'Content-Length': accountEntry ? Buffer.byteLength(accountEntry) : stats.size,
     'Cache-Control': isEntry
       ? 'no-store'
       : isHashedAsset
@@ -50,7 +54,8 @@ export function serveV4Asset({ request, response, pathname, distRoot }) {
     response.end();
     return true;
   }
-  fs.createReadStream(assetPath).pipe(response);
+  if (accountEntry) response.end(accountEntry);
+  else fs.createReadStream(assetPath).pipe(response);
   return true;
 }
 

@@ -1,125 +1,36 @@
 import { useSyncExternalStore } from 'react';
 
-export interface NotesIndexAppearance {
-  mode: 'light' | 'dark';
-  theme: 'orange';
-  shape: 'pill';
-  overlayMaterial: 'paper' | 'acrylic';
-  dialogStyle: DialogStyle;
-  inspectorStyle: InspectorStyle;
-  stageStyle: StageStyle;
-  fileIconStyle: FileIconStyle;
-  accentColor: AccentColor;
-  topbarColorLight: string | null;
-  topbarColorDark: string | null;
-  railColorLight: string | null;
-  railColorDark: string | null;
-  shellColorLight: string | null;
-  shellColorDark: string | null;
-  sidebarColorLight: string | null;
-  sidebarColorDark: string | null;
-  sidebarCard: boolean;
-  sidebarRounded: boolean;
-  sidebarBorder: boolean;
-}
-
-export const FILE_ICON_STYLES = ['wrap', 'wrap-v2', 'poster', 'italic'] as const;
-export type FileIconStyle = (typeof FILE_ICON_STYLES)[number];
-
-export const ACCENT_COLORS = [
-  'ink',
-  'orange',
-  'cobalt',
-  'tangerine',
-  'violet',
-  'emerald',
-  'raspberry',
-  'azure',
-  'aura',
-  'nebula'
-] as const;
-export type AccentColor = (typeof ACCENT_COLORS)[number];
-
-/** 对话框面板外观：浮起卡片、内嵌托盘。 */
-export const DIALOG_STYLES = ['float', 'tray'] as const;
-export type DialogStyle = (typeof DIALOG_STYLES)[number];
-
-/** 文档检查器外壳形态：浮岛卡片、贴边分栏。 */
-export const INSPECTOR_STYLES = ['float', 'docked'] as const;
-export type InspectorStyle = (typeof INSPECTOR_STYLES)[number];
-
-/** 中间功能页面质感：纸面柔影（#fbfcfd/#18191d + 四层投影）、经典平面（#fefefe/#1a1c20 + 短描边投影）。 */
-export const STAGE_STYLES = ['soft', 'flat'] as const;
-export type StageStyle = (typeof STAGE_STYLES)[number];
+import {
+  DEFAULT_NOTES_INDEX_APPEARANCE,
+  parseNotesIndexAppearance,
+  type NotesIndexAppearance
+} from '@study-accelerator/shared/account-preferences';
+export {
+  DEFAULT_NOTES_INDEX_APPEARANCE,
+  parseNotesIndexAppearance,
+  ACCENT_COLORS,
+  FILE_ICON_STYLES,
+  DIALOG_STYLES,
+  STAGE_STYLES,
+  INSPECTOR_STYLES
+} from '@study-accelerator/shared/account-preferences';
+export type {
+  NotesIndexAppearance,
+  AccentColor,
+  FileIconStyle,
+  DialogStyle,
+  StageStyle,
+  InspectorStyle
+} from '@study-accelerator/shared/account-preferences';
 
 export const NOTES_INDEX_APPEARANCE_KEY = 'knowra:notes-index-appearance:v1';
 const LEGACY_SHELL_V2_KEY = 'knowra:notes-index-appearance:shell-v2';
-export const DEFAULT_NOTES_INDEX_APPEARANCE: Readonly<NotesIndexAppearance> = {
-  mode: 'light',
-  theme: 'orange',
-  shape: 'pill',
-  overlayMaterial: 'paper',
-  dialogStyle: 'float',
-  inspectorStyle: 'float',
-  stageStyle: 'soft',
-  fileIconStyle: 'wrap',
-  accentColor: 'ink',
-  topbarColorLight: null,
-  topbarColorDark: null,
-  railColorLight: null,
-  railColorDark: null,
-  shellColorLight: null,
-  shellColorDark: null,
-  sidebarColorLight: null,
-  sidebarColorDark: null,
-  sidebarCard: false,
-  sidebarRounded: false,
-  sidebarBorder: false
-};
 const listeners = new Set<() => void>();
-let snapshot = readAppearance();
+let snapshot =
+  typeof document !== 'undefined' && document.documentElement.hasAttribute('data-personal-accounts')
+    ? DEFAULT_NOTES_INDEX_APPEARANCE
+    : readAppearance();
 let hasUnsavedChanges = false;
-
-function parseColor(value: unknown): string | null {
-  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
-}
-
-export function parseNotesIndexAppearance(value: unknown): NotesIndexAppearance {
-  const candidate = value && typeof value === 'object' ? (value as Partial<NotesIndexAppearance>) : {};
-  return {
-    mode: candidate.mode === 'dark' ? 'dark' : 'light',
-    // 保留旧外观存储格式及明暗偏好；pill 仅作为兼容值，实际形状由组件用途决定。
-    theme: 'orange',
-    shape: 'pill',
-    overlayMaterial: candidate.overlayMaterial === 'acrylic' ? 'acrylic' : 'paper',
-    dialogStyle: DIALOG_STYLES.includes(candidate.dialogStyle as DialogStyle)
-      ? (candidate.dialogStyle as DialogStyle)
-      : 'float',
-    inspectorStyle: INSPECTOR_STYLES.includes(candidate.inspectorStyle as InspectorStyle)
-      ? (candidate.inspectorStyle as InspectorStyle)
-      : 'float',
-    stageStyle: STAGE_STYLES.includes(candidate.stageStyle as StageStyle)
-      ? (candidate.stageStyle as StageStyle)
-      : 'soft',
-    fileIconStyle: FILE_ICON_STYLES.includes(candidate.fileIconStyle as FileIconStyle)
-      ? (candidate.fileIconStyle as FileIconStyle)
-      : DEFAULT_NOTES_INDEX_APPEARANCE.fileIconStyle,
-    accentColor: ACCENT_COLORS.includes(candidate.accentColor as AccentColor)
-      ? (candidate.accentColor as AccentColor)
-      : 'ink',
-    topbarColorLight: parseColor(candidate.topbarColorLight),
-    topbarColorDark: parseColor(candidate.topbarColorDark),
-    railColorLight: parseColor(candidate.railColorLight),
-    railColorDark: parseColor(candidate.railColorDark),
-    shellColorLight: parseColor(candidate.shellColorLight),
-    shellColorDark: parseColor(candidate.shellColorDark),
-    sidebarColorLight: parseColor(candidate.sidebarColorLight),
-    sidebarColorDark: parseColor(candidate.sidebarColorDark),
-    sidebarCard: candidate.sidebarCard === true,
-    sidebarRounded: candidate.sidebarRounded === true,
-    sidebarBorder: candidate.sidebarBorder === true
-  };
-}
 
 function readAppearance(): NotesIndexAppearance {
   try {

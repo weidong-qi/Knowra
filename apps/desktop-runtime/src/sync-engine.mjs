@@ -44,13 +44,15 @@ import {
   pauseUncertainSync,
   readSyncSafetyPause,
   syncSafetyError,
-  syncSenderDeviceId
+  syncSenderDeviceId,
+  uploadIdentity
 } from './sync-safety.mjs';
 
 export function createSyncEngine(
   store,
   {
     fetcher = fetch,
+    account = null,
     intervalMs = 15000,
     noteService,
     autoSync = true,
@@ -75,10 +77,21 @@ export function createSyncEngine(
   let missingAttachments = { revision: -1, entries: [] };
   let sequenceVerified = false;
   const meta = key => store.readSync(db => readMeta(db, key));
+  if (account) {
+    if (
+      (meta('ownerId') && meta('ownerId') !== account.id) ||
+      (meta('serverUrl') && meta('serverUrl') !== account.origin)
+    )
+      throw new Error('本地资料库的账号或云端服务不匹配。');
+    store.metadataTransaction(db => {
+      writeMeta(db, 'serverUrl', account.origin);
+      writeMeta(db, 'ownerId', account.id);
+    });
+  }
   const customSpaceCreation = () =>
     full &&
     !meta('safetyPause') &&
-    (!meta('serverUrl') || (meta('customSpaceCreation') === true && meta('ownerId') === 'demo'));
+    (!meta('serverUrl') || (meta('customSpaceCreation') === true && meta('ownerId') === (account?.id ?? 'demo')));
   function requireServer(info) {
     assertSyncContract(info);
     if (!full || info.protocolVersion !== 1 || info.scope !== 'notes') {
@@ -383,7 +396,9 @@ export function createSyncEngine(
       } catch (failure) {
         if (meta('safetyPause')) throw syncSafetyError(meta('safetyPause'));
         // 只处理本轮首次发送的明确拒绝；过期/复用 ID 不证明原请求从未执行。
-        const uncertain = ['OPERATION_REUSED', 'SYNC_OPERATION_EXPIRED', 'DATASET_CHANGED'].includes(failure.code);
+        const serverFailure = account && failure.status >= 500 && failure.status < 600;
+        const uncertain =
+          serverFailure || ['OPERATION_REUSED', 'SYNC_OPERATION_EXPIRED', 'DATASET_CHANGED'].includes(failure.code);
         if (
           !uncertain &&
           ['AUTH_REQUIRED', 'SYNC_CLIENT_UPGRADE_REQUIRED', 'SYNC_DEVICE_NOT_ENABLED', 'SYNC_PUSH_PAUSED'].includes(
@@ -404,9 +419,9 @@ export function createSyncEngine(
             clearExamFocusReviewUpload(db);
           });
         } else {
-          const pause = store.metadataTransaction(db =>
-            pauseUncertainSync(db, operation, failure.code ?? 'upload-failed')
-          );
+          // 代理可能在云端提交后才返回 5xx，重试时必须先核对原批次回执。
+          const reason = serverFailure ? 'CLOUD_SERVICE_UNAVAILABLE' : (failure.code ?? 'upload-failed');
+          const pause = store.metadataTransaction(db => pauseUncertainSync(db, operation, reason));
           throw syncSafetyError(pause);
         }
         throw failure;
@@ -445,6 +460,54 @@ export function createSyncEngine(
       state.attachments.some(item => ['missing', 'corrupt', 'failed'].includes(item.status))
     );
   }
+  async function reconcileAccountReceipt() {
+    const pause = meta('safetyPause');
+    if (!account || !pause) return;
+    // 即使已收到成功响应头，响应体中断也会让已提交的批次缺少可用回执。
+    if (
+      !/^(?:SYNC_NETWORK_|SYNC_CONNECTION_)/.test(pause.reason) &&
+      ![
+        'SYNC_UPLOAD_TIMEOUT',
+        'CLOUD_SERVICE_UNAVAILABLE',
+        'SYNC_INVALID_RESPONSE',
+        'unconfirmed-sending-upload'
+      ].includes(pause.reason)
+    )
+      return;
+    const operation = meta('entityUpload');
+    if (
+      !operation ||
+      meta('recoverySession') ||
+      operation.deviceId !== syncSenderDeviceId(store) ||
+      operation.datasetEpoch !== meta('epoch')
+    )
+      return;
+    const identity = uploadIdentity(operation);
+    if (
+      ![pause.operation, meta('preparedUpload'), meta('sendingUpload')].every(
+        record => record && Object.entries(identity).every(([key, value]) => record[key] === value)
+      )
+    )
+      return;
+    const receipt = await request(contractedRoute('operation-receipt?' + new URLSearchParams(identity)));
+    assertSyncContract(receipt);
+    if (
+      receipt.ownerId !== account.id ||
+      Object.entries(identity).some(([key, value]) => receipt[key] !== value) ||
+      !Number.isSafeInteger(receipt.lastSequence) ||
+      receipt.lastSequence < 0
+    )
+      return;
+    const found = receipt.status === 'found' && receipt.result && receipt.lastSequence >= operation.sequence;
+    const unsent = receipt.status === 'missing' && receipt.lastSequence < operation.sequence;
+    if (!found && !unsent) return;
+    // 已落库的结果交给原确认流程。仍可发送时只解冻同一份请求，沿用设备序号与幂等键。
+    store.metadataTransaction(db => {
+      writeMeta(db, 'safetyPause', null);
+      if (unsent) writeMeta(db, 'sendingUpload', null);
+    });
+    if (found) acknowledgeEntityUpload(store, operation, receipt.result);
+  }
   function checkPendingUpload() {
     const existing = meta('safetyPause');
     if (existing) throw syncSafetyError(existing);
@@ -478,6 +541,7 @@ export function createSyncEngine(
     const startKey = store.getSyncCacheKey();
     const hadPending = full ? getEntitySyncState(store).pendingEntities : getSyncState(store).pendingNotes;
     try {
+      await reconcileAccountReceipt();
       checkPendingUpload();
       const info = await request('status');
       requireServer(info);
@@ -711,7 +775,7 @@ export function createSyncEngine(
           throw new Error('云端所属资料库已改变，请使用独立本地资料目录。');
         if (
           !meta('serverUrl') &&
-          (info.customSpaceCreation !== true || info.ownerId !== 'demo') &&
+          (info.customSpaceCreation !== true || info.ownerId !== (account?.id ?? 'demo')) &&
           store.state.spaces.some(space => space.defaultFlag === false)
         ) {
           authorization = '';

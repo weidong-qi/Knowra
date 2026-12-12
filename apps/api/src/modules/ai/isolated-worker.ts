@@ -407,5 +407,5 @@ export function createIsolatedAiWorker({
       );
     });
   }
-  return { run, cancel, recover: () => recovery.run(recoveryWorker.recover), close };
+  return { isBusy: () => inFlight.size > 0, run, cancel, recover: () => recovery.run(recoveryWorker.recover), close };
 }

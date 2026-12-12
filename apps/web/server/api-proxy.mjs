@@ -1,7 +1,12 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { requestBodyLimit } from '../../../packages/shared/src/http-limits.js';
-import { isWriteMethod, writeOriginDecision } from '../../../packages/shared/src/http-origin.js';
+import {
+  accountClientAddressHeader,
+  isWriteMethod,
+  requestClientAddress,
+  writeOriginDecision
+} from '../../../packages/shared/src/http-origin.js';
 
 export async function proxyApiRequest({
   request,
@@ -10,13 +15,24 @@ export async function proxyApiRequest({
   apiOrigin,
   limitBytes,
   allowedOrigins = [],
-  trustProxy = false
+  trustProxy = false,
+  personalAccounts = false
 }) {
   const decision = isWriteMethod(request.method) ? writeOriginDecision(request, { allowedOrigins, trustProxy }) : null;
   if (decision && !decision.allowed) {
     throw Object.assign(new Error('写入请求来源不被允许'), { statusCode: 403, code: 'REQUEST_ORIGIN_FORBIDDEN' });
   }
   const upstreamUrl = new URL(url.pathname + url.search, apiOrigin);
+  const sameOrigin = decision?.sameOrigin ? upstreamUrl.origin : null;
+  const headers = buildProxyHeaders(request.headers, sameOrigin);
+  if (
+    personalAccounts &&
+    request.method === 'POST' &&
+    /^\/api\/auth\/(?:device\/)?(?:login|register)$/.test(url.pathname)
+  ) {
+    const client = requestClientAddress(request, { trustProxy });
+    if (client) headers[accountClientAddressHeader] = client;
+  }
   const bodyLimit = limitBytes ?? requestBodyLimit(request.method, url.pathname);
   if (
     url.pathname.startsWith('/api/storage/pdf-') ||
@@ -46,7 +62,7 @@ export async function proxyApiRequest({
       const upstream = await fetch(upstreamUrl, {
         method: request.method,
         signal: abort.signal,
-        headers: buildProxyHeaders(request.headers, decision?.sameOrigin ? new URL(apiOrigin).origin : null),
+        headers,
         ...(shouldSendBody(request.method) ? { body: Readable.from(boundedBody()), duplex: 'half' } : {})
       });
       response.writeHead(upstream.status, await buildProxyResponseHeaders(upstream));
@@ -63,12 +79,12 @@ export async function proxyApiRequest({
   const requestBody = await readRequestBody(request, bodyLimit);
   const upstreamResponse = await fetch(upstreamUrl, {
     method: request.method,
-    headers: buildProxyHeaders(request.headers, decision?.sameOrigin ? new URL(apiOrigin).origin : null),
+    headers,
     body: shouldSendBody(request.method) ? requestBody : undefined
   });
-  const headers = await buildProxyResponseHeaders(upstreamResponse);
+  const responseHeaders = await buildProxyResponseHeaders(upstreamResponse);
   const responseBody = Buffer.from(await upstreamResponse.arrayBuffer());
-  response.writeHead(upstreamResponse.status, headers);
+  response.writeHead(upstreamResponse.status, responseHeaders);
   response.end(responseBody);
 }
 
@@ -94,13 +110,16 @@ async function buildProxyResponseHeaders(upstream) {
     }
   }
   const decoded = encoded;
-  return Object.fromEntries(
+  const headers = Object.fromEntries(
     [...upstream.headers.entries()].filter(
       ([key]) =>
-        !['connection', 'transfer-encoding'].includes(key) &&
+        !['connection', 'transfer-encoding', 'set-cookie'].includes(key) &&
         !(decoded && ['content-encoding', 'content-length'].includes(key))
     )
   );
+  const cookies = upstream.headers.getSetCookie();
+  if (cookies.length) headers['set-cookie'] = cookies;
+  return headers;
 }
 
 function shouldSendBody(method) {
@@ -113,6 +132,7 @@ function buildProxyHeaders(headers, sameOrigin) {
       ([key, value]) =>
         Boolean(value) &&
         ![
+          accountClientAddressHeader,
           'host',
           'connection',
           'content-length',

@@ -43,7 +43,12 @@ import {
 import { PRIMARY_DOMAINS, UTILITY_ITEMS } from '../shell/ModuleRail';
 import { WORK_DOMAINS, type WorkDomain } from '../store/types';
 import { AppRoutes, DOMAIN_INFO } from './AppRoutes';
-import { applyAppPreferences, readAppPreferences } from '../features/settings/preferences';
+import {
+  applyAppPreferences,
+  readAppPreferences,
+  readNotesSidebarPreference,
+  writeNotesSidebarPreference
+} from '../features/settings/preferences';
 import styles from './App.module.css';
 
 function AppContent() {
@@ -506,22 +511,4 @@ export function App() {
 
 export function AppRoot() {
   return <App />;
-}
-
-const NOTES_SIDEBAR_PREFERENCE_KEY = 'knowra:notes-sidebar-open';
-
-function readNotesSidebarPreference(): boolean {
-  try {
-    return localStorage.getItem(NOTES_SIDEBAR_PREFERENCE_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-function writeNotesSidebarPreference(open: boolean): void {
-  try {
-    localStorage.setItem(NOTES_SIDEBAR_PREFERENCE_KEY, String(open));
-  } catch {
-    /* 本地存储不可用时仍可在当前页面切换。 */
-  }
 }

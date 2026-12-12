@@ -65,6 +65,7 @@ import type {
 type FileDataStore = ReturnType<typeof createFileDataStore>;
 // 注入宿主可能不提供事务能力；不把缺失能力补成运行时默认值。
 type OptionalHostCapability =
+  | 'assertCurrentFile'
   | 'runTransaction'
   | 'getSyncJournal'
   | 'getPurgeTaskState'
@@ -84,6 +85,7 @@ export interface AppContextOptions extends KnowledgeModuleOptions {
   uploadsDir?: string;
   storageRootDir?: string;
   legacyUploadsDirs?: string[];
+  archiveDirectories?: { exportsDir: string; tempDir: string };
   attachmentStore?: ReturnType<typeof createLocalAttachmentStore> | null;
   knowledgeExtractionMock?: Omit<
     Parameters<typeof createKnowledgeExtractionTaskService<void>>[0],
@@ -453,6 +455,7 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
         knowledge,
         uploadsDir: options.uploadsDir ?? resolveStoragePath('storage/uploads'),
         storageRootDir: options.storageRootDir ?? workspaceRoot,
+        archiveDirectories: options.archiveDirectories,
         ownerId
       }),
       sync: dataStore
@@ -502,12 +505,35 @@ export function createPersistentAppContext({
   }
   const dataStore = createFileDataStore(dataFilePath);
   const context = createAppContext({ dataStore, uploadsDir, storageRootDir, ownerId });
-  context.http.modelSettings = createModelSettingsService();
+  return configureLocalAi(context, { dataStore, storageRootDir, uploadsDir, ownerId });
+}
+
+export function configureLocalAi(
+  context: AppContext,
+  {
+    dataStore,
+    storageRootDir,
+    uploadsDir,
+    ownerId,
+    accountCredentialFile,
+    providerFetch
+  }: {
+    dataStore: FileDataStore;
+    storageRootDir: string;
+    uploadsDir: string;
+    ownerId?: string;
+    accountCredentialFile?: string;
+    providerFetch?: typeof fetch;
+  }
+) {
+  const modelSettings = createModelSettingsService({ filePath: accountCredentialFile, fetchImpl: providerFetch });
+  context.http.modelSettings = modelSettings;
   context.http.aiFeatures = createAiFeatureSettings({ filePath: path.join(storageRootDir, 'ai-features.json') });
   context.http.aiBudget = dataStore.aiBudgetAuthority;
   context.ai = createOptionalAiRuntime(
     {
-      modelSettings: context.http.modelSettings,
+      modelSettings,
+      fetchImpl: providerFetch,
       repository: dataStore.aiRepository,
       uploadsDir,
       balanceFile: path.join(storageRootDir, 'ai-balance.json'),

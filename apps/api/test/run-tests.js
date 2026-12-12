@@ -1,3 +1,8 @@
+import { accountDeviceTests } from './account-devices.test.js';
+import { accountSettingsTests } from './account-settings.test.js';
+import { accountWorkspaceTests } from './account-workspace.test.js';
+import { accountSessionTests } from './account-session.test.js';
+import { accountDirectoryTests } from './account-directory.test.js';
 import { pdfMaterialsTests } from './pdf-materials.test.js';
 import { taskWorkspaceCommitGuardTests } from './task-workspace-commit-guard.test.js';
 import { taskWorkspaceDiskIdentityTests } from './task-workspace-disk-identity.test.js';
@@ -131,6 +136,11 @@ import { coreOperationPostgresTests } from './core-operation-postgres.test.js';
 import { aiConversationPostgresTests } from './ai-conversation-postgres.test.js';
 
 const tests = [
+  ...accountDirectoryTests,
+  ...accountWorkspaceTests,
+  ...accountSettingsTests,
+  ...accountDeviceTests,
+  ...accountSessionTests,
   ...pdfMaterialsTests,
   ...taskWorkspaceServiceTests,
   ...taskWorkspaceHttpTests,
