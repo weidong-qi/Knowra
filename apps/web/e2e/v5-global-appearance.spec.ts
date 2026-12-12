@@ -1,6 +1,7 @@
 import { test } from './fixtures/syntheticTest';
 import { expect, type Locator } from '@playwright/test';
 import {
+  addDays,
   applyTodoCommand,
   localDateOf,
   mergeTodoChanges,
@@ -642,19 +643,41 @@ for (const width of [1280, 390]) {
   test(`待办在 ${width}px 下逐项成卡，展开的步骤归入所属支线`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 840 });
     await mockEditorWorkspace(page, []);
-    const now = new Date();
+    const now = new Date('2026-12-09T12:00:00');
+    await page.clock.setFixedTime(now);
     const plannedDate = localDateOf(now);
+    const tomorrow = addDays(plannedDate, 1);
     let todos: Todo[] = [];
     for (const command of [
       { type: 'create', id: 'print', parentId: null, title: '打印课程材料', plannedDate },
       { type: 'create', id: 'organize', parentId: 'print', title: '整理打印清单' },
-      { type: 'create', id: 'read', parentId: null, title: '阅读收藏文章', plannedDate }
+      { type: 'create', id: 'read', parentId: null, title: '阅读收藏文章', plannedDate },
+      { type: 'create', id: 'review', parentId: null, title: '复习课程笔记', plannedDate: tomorrow },
+      { type: 'create', id: 'practice', parentId: null, title: '完成课后练习', plannedDate: tomorrow }
     ] as const) {
       todos = mergeTodoChanges(todos, applyTodoCommand(todos, command, { now: now.toISOString() }).changed);
     }
     await page.route('**/api/todos', route => route.fulfill({ json: { data: { todos } } }));
     const card = (title: string) =>
       page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `打开「${title}」详情` }) });
+    const expectCards = async (first: Locator, second: Locator) => {
+      await expect(first).toBeVisible();
+      await expect(second).toBeVisible();
+      const a = (await first.boundingBox())!;
+      const b = (await second.boundingBox())!;
+      expect(Math.max(b.y - a.y - a.height, a.y - b.y - b.height)).toBeGreaterThanOrEqual(8);
+      for (const box of [a, b]) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      await expect(first).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    };
+    await page.goto('/#/learning/plan');
+    const group = page.locator('section').filter({ has: page.getByRole('button', { name: /^明天 ·/ }) });
+    const list = group.locator(':scope > [role="list"]');
+    await expectCards(list.locator(card('复习课程笔记')), list.locator(card('完成课后练习')));
+    await page.screenshot({ path: info.outputPath('计划日期分组.png') });
+
     const parent = card('打印课程材料');
     const sibling = card('阅读收藏文章');
     for (const route of ['/learning', '/learning/sidelines']) {
@@ -666,12 +689,7 @@ for (const width of [1280, 390]) {
         await expect(parent.getByRole('checkbox', { name: '完成「整理打印清单」' })).toBeVisible();
         await expect(parent.getByRole('textbox', { name: '添加步骤' })).toBeVisible();
       }
-      const a = (await parent.boundingBox())!;
-      const b = (await sibling.boundingBox())!;
-      expect(Math.max(b.y - a.y - a.height, a.y - b.y - b.height)).toBeGreaterThanOrEqual(8);
-      expect(a.x).toBeGreaterThanOrEqual(0);
-      expect(a.x + a.width).toBeLessThanOrEqual(width);
-      await expect(parent).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expectCards(parent, sibling);
       await page.screenshot({
         path: info.outputPath(route.endsWith('sidelines') ? '支线步骤展开.png' : '今日安排.png')
       });
