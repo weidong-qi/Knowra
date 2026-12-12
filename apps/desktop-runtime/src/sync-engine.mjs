@@ -462,12 +462,16 @@ export function createSyncEngine(
   }
   async function reconcileAccountReceipt() {
     const pause = meta('safetyPause');
+    if (!account || !pause) return;
+    // 即使已收到成功响应头，响应体中断也会让已提交的批次缺少可用回执。
     if (
-      !account ||
-      !pause ||
-      !/^(?:SYNC_NETWORK_|SYNC_CONNECTION_|SYNC_UPLOAD_TIMEOUT$|CLOUD_SERVICE_UNAVAILABLE$|unconfirmed-sending-upload$)/.test(
-        pause.reason
-      )
+      !/^(?:SYNC_NETWORK_|SYNC_CONNECTION_)/.test(pause.reason) &&
+      ![
+        'SYNC_UPLOAD_TIMEOUT',
+        'CLOUD_SERVICE_UNAVAILABLE',
+        'SYNC_INVALID_RESPONSE',
+        'unconfirmed-sending-upload'
+      ].includes(pause.reason)
     )
       return;
     const operation = meta('entityUpload');
