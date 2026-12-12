@@ -16,9 +16,11 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
       return readAccountPreferences(null);
     }
   });
+  const [confirmedRead, setConfirmedRead] = useState<number | null>(null);
   const [pending, setPending] = useState(0);
   const [error, setError] = useState('');
   const revision = useRef(-1);
+  const latestRead = useRef(0);
   const mounted = useRef(false);
   const writes = useRef(Promise.resolve());
   const accept = useCallback(
@@ -36,14 +38,21 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
     [key]
   );
   const refresh = useCallback(async () => {
+    const read = ++latestRead.current;
+    setConfirmedRead(null);
+    setError('');
+    // 先完成用户已提交的写入，再读取服务端最新状态。
+    await writes.current;
+    if (!mounted.current || read !== latestRead.current) return;
     try {
       const result = await request<SavedPreferences>(endpoint);
-      if (mounted.current) {
+      if (mounted.current && read === latestRead.current) {
         accept(result);
+        setConfirmedRead(read);
         setError('');
       }
     } catch (e) {
-      if (mounted.current) setError((e as Error).message);
+      if (mounted.current && read === latestRead.current) setError((e as Error).message);
     }
   }, [request, accept]);
   useEffect(() => {
@@ -61,6 +70,7 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
     };
   }, [refresh]);
   function update(patch: PreferencePatch) {
+    if (!mounted.current || confirmedRead !== latestRead.current) return;
     setPending(n => n + 1);
     writes.current = writes.current.then(async () => {
       if (!mounted.current) return;
@@ -74,5 +84,5 @@ export function useAccountPreferences(accountId: string, request: WorkspaceReque
       }
     });
   }
-  return { preferences, update, pending, error, refresh };
+  return { preferences, confirmed: confirmedRead !== null, update, pending, error, refresh };
 }

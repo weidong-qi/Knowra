@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '@study-accelerator/web-core';
 import { Button } from '../../components/ui/button/Button';
 import { TextField } from '../../components/ui/input/Input';
@@ -13,9 +13,14 @@ import styles from './SettingsView.module.css';
 
 type Action = 'save' | 'check' | 'remove';
 export function ModelConnectionSettings({
-  accountServices
-}: { accountServices?: { model: typeof modelSettings; status: () => Promise<AssistantStatus> } } = {}) {
+  accountServices,
+  suspendOverlays = false
+}: {
+  accountServices?: { model: typeof modelSettings; status: () => Promise<AssistantStatus> };
+  suspendOverlays?: boolean;
+} = {}) {
   const service = accountServices?.model ?? modelSettings;
+  const overlayKey = String(suspendOverlays);
   const [status, setStatus] = useState<ModelSettingsStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -30,6 +35,11 @@ export function ModelConnectionSettings({
   const inFlight = useRef(false);
   const notifying = useRef(false);
   const mounted = useRef(false);
+
+  // 会话恢复时保留输入，但已打开的确认框需要由用户重新开启。
+  useLayoutEffect(() => {
+    if (suspendOverlays) setConfirmation(null);
+  }, [suspendOverlays]);
 
   useEffect(() => {
     mounted.current = true;
@@ -187,6 +197,7 @@ export function ModelConnectionSettings({
           </div>
           <div className={styles.modelFields}>
             <Select
+              key={overlayKey}
               label="模型"
               selectedKey={modelId}
               onSelectionChange={key => {
@@ -281,8 +292,9 @@ export function ModelConnectionSettings({
         </div>
       </div>
       <Dialog
+        key={overlayKey}
         title={confirmation === 'remove' ? '移除已保存的密钥？' : '替换已保存的密钥？'}
-        isOpen={confirmation !== null}
+        isOpen={!suspendOverlays && confirmation !== null}
         isDismissable={!busy}
         onOpenChange={open => {
           if (!open && !inFlight.current) {

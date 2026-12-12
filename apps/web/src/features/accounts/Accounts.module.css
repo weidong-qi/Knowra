@@ -39,6 +39,18 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding-inline: 12px;
+  border-radius: var(--radius-panel);
+  background-color: var(--shell-topbar-color, var(--surface-chrome));
+}
+.preferenceFields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.preferenceFields:disabled {
+  opacity: 0.65;
 }
 .notes {
   display: grid;

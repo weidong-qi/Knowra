@@ -46,6 +46,22 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await page.getByRole('button', { name: register ? '注册' : '登录', exact: true }).click();
     await expect(page.getByRole('heading', { name: '个人工作区' })).toBeVisible();
   }
+  const toolbar = (page: Page) =>
+    page.locator('header').filter({ has: page.getByRole('heading', { name: '个人工作区' }) });
+  const retrySession = (page: Page) => page.getByRole('button', { name: '重试', exact: true });
+  const preferencesPath = '**/api/account/preferences';
+  async function holdFailedPreferenceRead(page: Page) {
+    let finishRead!: () => void;
+    const pendingRead = new Promise<void>(resolve => {
+      finishRead = resolve;
+    });
+    await page.route(preferencesPath, async route => {
+      if (route.request().method() !== 'GET') return route.continue();
+      await pendingRead;
+      await route.fulfill({ status: 503, json: { error: { message: '偏好暂不可用' } } });
+    });
+    return finishRead;
+  }
   try {
     let page = await context.newPage();
     await page.goto(origin);
@@ -83,10 +99,9 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
       window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
     );
     await expect(page.getByRole('heading', { name: '个人工作区' })).toBeHidden();
-    const retry = page.getByRole('button', { name: '重试', exact: true });
-    await expect(retry).toBeVisible();
+    await expect(retrySession(page)).toBeVisible();
     await page.unroute(sessionPath);
-    await retry.click();
+    await retrySession(page).click();
     await expect(page.getByLabel('笔记标题')).toHaveValue('新笔记草稿');
     await page.getByRole('button', { name: '甲的合成笔记（草稿）', exact: true }).click();
     await expect(page.getByLabel('正文', { exact: true })).toHaveValue('原笔记未保存的修改');
@@ -164,25 +179,152 @@ test('个人账号通过 Web 代理切换账号，跨设备恢复偏好及模型
     await page.getByText('深色外观', { exact: true }).click();
     await expect(page.locator('[aria-label="账号设置"]').first()).toBeVisible();
     await expect(page.locator('[data-ni-mode="dark"]').first()).toBeVisible();
-    await page.getByLabel('API Key', { exact: true }).fill('synthetic-browser-credential');
+    await expect(page.getByRole('heading', { name: '工作台布局', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '左侧模块栏背景', exact: true })).toHaveCount(0);
+    const color = page.getByRole('textbox', { name: '十六进制颜色' });
+    await color.fill('#324d68');
+    await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(50, 77, 104)');
+    const apiKey = page.getByLabel('API Key', { exact: true });
+    await apiKey.fill('synthetic-browser-credential');
     await page.getByRole('button', { name: '保存配置' }).click();
     await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
+    await apiKey.fill('synthetic-unsaved-replacement');
+    await color.fill('#32');
 
+    await page.getByRole('button', { name: '移除配置' }).click();
+    const confirmation = page.locator('[role="dialog"][aria-label="移除已保存的密钥？"]');
+    await expect(confirmation).toBeVisible();
+    let finishVerification!: () => void;
+    const pendingVerification = new Promise<void>(resolve => {
+      finishVerification = resolve;
+    });
+    await page.route(
+      sessionPath,
+      async route => {
+        await pendingVerification;
+        await route.fulfill({ status: 503, json: { error: { message: '暂不可用' } } });
+      },
+      { times: 1 }
+    );
+    try {
+      const checkStarted = page.waitForRequest(request => new URL(request.url()).pathname === '/api/auth/session');
+      await page.evaluate(() =>
+        window.dispatchEvent(new StorageEvent('storage', { key: 'knowra-account-session-change' }))
+      );
+      await checkStarted;
+      await expect(confirmation).toHaveCount(0);
+    } finally {
+      finishVerification();
+    }
+    await expect(retrySession(page)).toBeVisible();
+    await retrySession(page).click();
+    await expect(page.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
+    await expect(confirmation).toHaveCount(0);
+    await expect(apiKey).toHaveValue('synthetic-unsaved-replacement');
+    await expect(color).toHaveValue('#32');
+
+    await page.getByRole('button', { name: '保存配置' }).click();
+    const replacement = page.locator('[role="dialog"][aria-label="替换已保存的密钥？"]');
+    await expect(replacement).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    try {
+      await expect(replacement).toHaveCount(0);
+    } finally {
+      await page.evaluate(() => {
+        Reflect.deleteProperty(document, 'hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+    await expect(toolbar(page)).toBeVisible();
+    await expect(replacement).toHaveCount(0);
+    await expect(apiKey).toHaveValue('synthetic-unsaved-replacement');
+    await expect(color).toHaveValue('#32');
+
+    const accountId = await page.evaluate(async () => {
+      const response = await fetch('/api/auth/session');
+      return (await response.json()).data.id as string;
+    });
     const second = await launch('second-device');
     try {
       const device = await second.newPage();
-      await device.goto(origin);
-      await credentials(device, '测试甲', false);
-      await expect(device.getByRole('button', { name: '收起笔记侧栏' })).toBeVisible();
-      await expect(device.getByLabel('正文')).toHaveCSS('font-size', '19px');
+      await device.addInitScript(id => {
+        localStorage.setItem(
+          'knowra:account-preferences:v1:' + id,
+          JSON.stringify({ appearance: { mode: 'light', topbarColorLight: '#ffeecc' } })
+        );
+      }, accountId);
+      const finishRead = await holdFailedPreferenceRead(device);
+      const deviceColor = device.getByRole('textbox', { name: '十六进制颜色' });
+      const deviceDark = device.getByRole('checkbox', { name: '深色外观' });
+      try {
+        await device.goto(origin);
+        await credentials(device, '测试甲', false);
+        await expect(device.getByRole('button', { name: '收起笔记侧栏' })).toBeVisible();
+        await device.getByRole('button', { name: '账号设置' }).click();
+        await expect(device.getByText('正在读取账号偏好…')).toBeVisible();
+        await expect(deviceColor).toBeDisabled();
+        await expect(deviceColor).toHaveValue('#ffeecc');
+        await expect(deviceDark).toBeDisabled();
+        await expect(deviceDark).not.toBeChecked();
+        await expect(device.getByRole('button', { name: /笔记字号/ })).toBeDisabled();
+      } finally {
+        finishRead();
+      }
+      const retryPreferences = device.getByRole('button', { name: '重新读取偏好' });
+      await expect(retryPreferences).toBeVisible();
+      await expect(deviceColor).toBeDisabled();
+      await device.unroute(preferencesPath);
+      await retryPreferences.click();
+      await expect(deviceDark).toBeChecked();
+      await expect(deviceColor).toBeEnabled();
+      await expect(toolbar(device)).toHaveCSS('background-color', 'rgb(50, 77, 104)');
       await expect(device.locator('html')).toHaveAttribute('data-reduce-motion', 'true');
-      await device.getByRole('button', { name: '账号设置' }).click();
-      await expect(device.getByRole('checkbox', { name: '深色外观' })).toBeChecked();
+
+      await device.getByText('深色外观', { exact: true }).click();
+      await expect(deviceDark).not.toBeChecked();
+      const finishRefresh = await holdFailedPreferenceRead(device);
+      try {
+        const status = await page.evaluate(async () => {
+          const session = await (await fetch('/api/auth/session')).json();
+          const saved = await fetch('/api/account/preferences', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'X-Knowra-Session': session.data.sessionId },
+            body: JSON.stringify({ appearance: { mode: 'dark' } })
+          });
+          return saved.status;
+        });
+        expect(status).toBe(200);
+        await device.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(device.getByText('正在读取账号偏好…')).toBeVisible();
+        await expect(deviceColor).toBeDisabled();
+        await expect(deviceDark).not.toBeChecked();
+      } finally {
+        finishRefresh();
+      }
+      await expect(retryPreferences).toBeVisible();
+      await expect(deviceColor).toBeDisabled();
+      await device.unroute(preferencesPath);
+      await retryPreferences.click();
+      await expect(deviceDark).toBeChecked();
+      await expect(deviceColor).toBeEnabled();
+
+      const updatedColor = device.waitForRequest(
+        request => new URL(request.url()).pathname === '/api/account/preferences' && request.method() === 'PATCH'
+      );
+      await deviceColor.fill('#456789');
+      expect((await updatedColor).postDataJSON()).toEqual({ appearance: { topbarColorDark: '#456789' } });
+      await expect(toolbar(device)).toHaveCSS('background-color', 'rgb(69, 103, 137)');
       await expect(device.getByText('已配置 · deepseek-flash', { exact: true })).toBeVisible();
       await expect(device.getByLabel('API Key', { exact: true })).toHaveValue('');
+      await device.getByRole('button', { name: '账号设置' }).click();
+      await expect(device.getByLabel('正文')).toHaveCSS('font-size', '19px');
       await device.getByRole('button', { name: '退出登录' }).click();
       await credentials(device, '测试乙', false);
       await expect(device.getByLabel('正文')).toHaveCSS('font-size', '15px');
+      await expect(toolbar(device)).not.toHaveCSS('background-color', 'rgb(69, 103, 137)');
       await device.getByRole('button', { name: '账号设置' }).click();
       await expect(device.getByRole('checkbox', { name: '减少动效' })).not.toBeChecked();
       await expect(device.getByRole('checkbox', { name: '深色外观' })).not.toBeChecked();
